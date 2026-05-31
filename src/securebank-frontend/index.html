@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SecureBank — Sign In</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+  <div class="auth-wrap">
+    <div class="auth-bg"></div>
+    <div class="auth-grid"></div>
+
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="auth-logo-icon"><i class="fas fa-landmark"></i></div>
+        <div class="auth-logo-text">SecureBank</div>
+      </div>
+      <div class="auth-title">Sign In</div>
+      <div class="auth-sub">Welcome back — enter your credentials to continue</div>
+
+      <!-- Failed attempts alert -->
+      <div class="alert alert-danger hidden" id="attempts-alert">
+        <i class="fas fa-exclamation-triangle"></i>
+        <div>Warning: <span id="attempts-text"></span></div>
+      </div>
+
+      <!-- Email field -->
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        <div class="form-input-wrap">
+          <i class="fas fa-envelope fi"></i>
+          <input type="email" class="form-input" id="email" placeholder="example@securebank.com" autocomplete="email">
+        </div>
+        <div class="error-msg" id="email-err">Invalid email address</div>
+      </div>
+
+      <!-- Password field -->
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <div class="form-input-wrap">
+          <i class="fas fa-lock fi"></i>
+          <input type="password" class="form-input" id="password" placeholder="••••••••"
+            autocomplete="current-password">
+          <i class="fas fa-eye eye" id="pw-eye" onclick="togglePw('password','pw-eye')"></i>
+        </div>
+        <div class="error-msg" id="pw-err">Password is required</div>
+      </div>
+
+      <div class="flex-between mb-16">
+        <label class="flex-center gap-8" style="font-size:13px;color:var(--text2);cursor:pointer">
+          <input type="checkbox" id="remember" style="accent-color:var(--gold)"> Remember me
+        </label>
+        <a href="pages/forgot-password.html" style="font-size:12px;color:var(--gold);text-decoration:none">
+          Forgot password?
+        </a>
+      </div>
+
+      <!-- reCAPTCHA indicator -->
+      <div class="alert alert-info" style="padding:9px 13px;margin-bottom:16px">
+        <i class="fas fa-shield-alt"></i>
+        <div style="font-size:11px">Protected by <strong>Google reCAPTCHA v3</strong></div>
+      </div>
+
+      <button class="btn btn-gold btn-full" id="login-btn" onclick="doLogin()">
+        <i class="fas fa-sign-in-alt"></i> Sign In
+      </button>
+
+      <!-- Rate Limit Bar (shown after 5 failed attempts) -->
+      <div id="rate-bar-wrap" class="hidden mt-16">
+        <div style="font-size:11px;color:var(--text2);margin-bottom:6px">Retry after:</div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="rate-fill" style="width:100%"></div>
+        </div>
+        <div style="font-size:11px;color:var(--text2);margin-top:6px" id="rate-countdown">15:00</div>
+      </div>
+
+      <div
+        style="text-align:center;margin-top:24px;display:flex;align-items:center;justify-content:center;gap:16px;font-size:11px;color:var(--text3)">
+        <span><i class="fas fa-lock" style="font-size:10px"></i> AES-256</span>
+        <span><i class="fas fa-user-shield" style="font-size:10px"></i> JWT</span>
+        <span><i class="fas fa-shield-alt" style="font-size:10px"></i> MFA</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-wrap" class="toast-wrap"></div>
+
+  <script src="config.js"></script>
+  <script src="js/api.js"></script>
+  <script>
+    // ════════════════════════════════════════════════════════════════
+    // LOGIN — login page logic
+    // ════════════════════════════════════════════════════════════════
+
+    async function doLogin() {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      // ── 1. Local Validation ──────────────────────────────────────
+      let valid = true;
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        document.getElementById('email').classList.add('error');
+        document.getElementById('email-err').style.display = 'block';
+        valid = false;
+      } else {
+        document.getElementById('email').classList.remove('error');
+        document.getElementById('email-err').style.display = 'none';
+      }
+
+      if (!password) {
+        document.getElementById('password').classList.add('error');
+        document.getElementById('pw-err').style.display = 'block';
+        valid = false;
+      } else {
+        document.getElementById('password').classList.remove('error');
+        document.getElementById('pw-err').style.display = 'none';
+      }
+
+      if (!valid) return;
+
+      // ── 2. Loading state ─────────────────────────────────────────
+      const btn = document.getElementById('login-btn');
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Signing in...';
+      btn.disabled = true;
+
+      try {
+        // ════════════════════════════════════════════════════════════
+        // 🔌 API CONNECTION POINT #1
+        // ════════════════════════════════════════════════════════════
+        // Endpoint : POST /api/auth/login
+        // Sends   : { email, password, captchaToken }
+        // Receives: { accessToken, refreshToken }
+        // ════════════════════════════════════════════════════════════
+        // TODO: replace null with: await grecaptcha.execute('SITE_KEY', { action: 'login' })
+        const captchaToken = null;
+        const data = await api.post('/auth/login', {
+          email,
+          password,
+          captchaToken,
+        }, false); // false = no JWT required (login page)
+
+        // ── 3. Store Token in memory ─────────────────────────────
+        _accessToken = data.accessToken;
+        _scheduleRefresh();
+
+        sessionStorage.setItem('_token', data.accessToken);
+        if (data.user) sessionStorage.setItem('user', JSON.stringify(data.user));
+
+        if (data.mfaRequired) {
+          window.location.href = 'pages/mfa.html';
+        } else {
+          const pages = { CUSTOMER: 'pages/dashboard.html', MANAGER: 'pages/admin-dashboard.html', AUDITOR: 'pages/audit-logs.html' };
+          window.location.href = pages[data.user?.role] || 'pages/dashboard.html';
+        }
+
+
+      } catch (err) {
+        // ── 5. Error handling ────────────────────────────────────
+        if (err.status === 423) {
+          // Account locked
+          showToast('Account locked — try again after 15 minutes', 'danger');
+          startRateLimit(15 * 60);
+
+        } else if (err.status === 429) {
+          // Rate Limit
+          showToast('Too many attempts — please wait', 'danger');
+          startRateLimit(15 * 60);
+
+        } else if (err.status === 1) {
+          showToast('No server connection', 'danger');
+
+        } else {
+          // 401 or any other error — unified message (security)
+          //showToast('Invalid login credentials', 'danger');
+
+          // Inform user of remaining attempts or temporary lockout
+          if (err.remainingAttempts) {
+            const rem = err.remainingAttempts;
+            document.getElementById('attempts-text').textContent = `${rem} attempts remaining`;
+            document.getElementById('attempts-alert').classList.remove('hidden');
+            if (rem <= 0 && err.lockoutSeconds) {
+              startRateLimit(err.lockoutSeconds);
+            }
+          } else {
+            showToast('Invalid login credentials', 'danger');
+          }
+        }
+
+      } finally {
+        btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Sign In';
+        btn.disabled = false;
+      }
+    }
+
+    // ── Rate Limit Countdown ─────────────────────────────────────
+    function startRateLimit(seconds) {
+      document.getElementById('rate-bar-wrap').classList.remove('hidden');
+      let secs = seconds;
+      const iv = setInterval(() => {
+        secs--;
+        const pct = (secs / seconds) * 100;
+        document.getElementById('rate-fill').style.width = pct + '%';
+        const m = String(Math.floor(secs / 60)).padStart(2, '0');
+        const s = String(secs % 60).padStart(2, '0');
+        document.getElementById('rate-countdown').textContent = `${m}:${s}`;
+        if (secs <= 0) {
+          clearInterval(iv);
+          document.getElementById('rate-bar-wrap').classList.add('hidden');
+        }
+      }, 1000);
+    }
+
+    // ── Enter Key ────────────────────────────────────────────────
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') doLogin();
+    });
+  </script>
+</body>
+
+</html>

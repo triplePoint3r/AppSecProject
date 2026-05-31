@@ -1,0 +1,29 @@
+# ══ الإطار الرئيسي ══
+fastapi==0.111.0
+uvicorn[standard]==0.30.0   # تشغيل الخادم
+
+# ══ قاعدة البيانات ══
+sqlalchemy==2.0.30          # ORM
+alembic==1.13.1             # Migration (مثل prisma migrate)
+psycopg2-binary==2.9.9      # اتصال PostgreSQL
+
+# ══ الأمان والتشفير ══
+bcrypt==4.1.3               # تشفير كلمات المرور
+python-jose[cryptography]==3.3.0  # JWT
+pyotp==2.9.0                # MFA / TOTP
+qrcode[pil]==7.4.2          # QR Code
+cryptography==42.0.0        # AES-256
+
+# ══ Validation ══
+pydantic==2.7.0             # التحقق من البيانات
+pydantic-settings==2.3.0    # إعدادات .env
+email-validator==2.1.1      # التحقق من البريد
+
+# ══ أدوات مساعدة ══
+python-multipart==0.0.9     # رفع الملفات
+python-dotenv==1.0.1        # قراءة .env
+slowapi==0.1.9              # Rate Limiting
+aiosmtplib==3.0.1           # إرسال البريد
+
+# ══ CORS + Security ══
+starlette==0.37.2           # مدمج مع FastAPI

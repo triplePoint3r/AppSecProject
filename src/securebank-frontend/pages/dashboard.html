@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureBank — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<div class="app-wrap">
+
+  <!-- ═══ SIDEBAR ═══ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon"><i class="fas fa-landmark"></i></div>
+      <div class="sidebar-logo-text">SecureBank</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebar-avatar">--</div>
+      <div>
+        <div class="sidebar-user-name" id="sidebar-name">Loading...</div>
+        <div class="sidebar-user-role" id="sidebar-role">--</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-bottom">
+      <button class="btn btn-danger btn-full btn-sm" onclick="doLogout()">
+        <i class="fas fa-sign-out-alt"></i> Sign Out
+      </button>
+    </div>
+  </aside>
+
+  <!-- ═══ MAIN ═══ -->
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">Dashboard</div>
+      <div class="topbar-actions">
+        <button class="notif-btn" id="notif-btn">
+          <i class="fas fa-bell"></i>
+          <span class="notif-dot" id="notif-dot" style="display:none"></span>
+        </button>
+        <div style="width:1px;height:20px;background:var(--border)"></div>
+        <div class="flex-center gap-8" style="cursor:pointer" onclick="window.location.href='settings.html'">
+          <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#a8832a);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#0d1117" id="topbar-avatar">--</div>
+          <span style="font-size:13px" id="topbar-name">--</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="page-body">
+
+      <!-- Balance Cards -->
+      <div class="grid-2 mb-16">
+
+        <!-- Checking Account -->
+        <div class="balance-card">
+          <div class="balance-card-badge"><i class="fas fa-check-circle" style="font-size:9px"></i> Active</div>
+          <div class="balance-card-type">Checking Account</div>
+          <!-- 🔌 Updated from API — click to reveal full number -->
+          <div class="balance-card-num" id="checking-num" title="Click to reveal" style="cursor:pointer" onclick="toggleAccountNum('checking')">•••• •••• •••• ----</div>
+          <div class="balance-card-amount" id="checking-balance">
+            <span class="skeleton" style="width:140px;height:34px;display:inline-block"></span>
+          </div>
+          <div class="balance-card-label">Available Balance — AES-256 Encrypted</div>
+        </div>
+
+        <!-- Savings Account -->
+        <div class="balance-card" style="background:linear-gradient(135deg,#1a2218,#0f1913);border-color:rgba(62,207,142,.2)">
+          <div class="balance-card-badge" style="background:var(--gold-dim);color:var(--gold);border-color:rgba(201,168,76,.2)">
+            <i class="fas fa-piggy-bank" style="font-size:9px"></i> Savings
+          </div>
+          <div class="balance-card-type" style="color:var(--green)">Savings Account</div>
+          <!-- 🔌 Updated from API — click to reveal full number -->
+          <div class="balance-card-num" id="savings-num" title="Click to reveal" style="cursor:pointer" onclick="toggleAccountNum('savings')">•••• •••• •••• ----</div>
+          <div class="balance-card-amount" id="savings-balance">
+            <span class="skeleton" style="width:120px;height:34px;display:inline-block"></span>
+          </div>
+          <div class="balance-card-label">Total Balance — 3.5% Annual Interest</div>
+        </div>
+      </div>
+
+      <!-- Statistics -->
+      <div class="grid-4 mb-16">
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--green-dim);color:var(--green)"><i class="fas fa-arrow-down"></i></div>
+          <!-- 🔌 Updated from API -->
+          <div class="stat-value" id="stat-in">
+            <span class="skeleton" style="width:80px;height:22px;display:inline-block"></span>
+          </div>
+          <div class="stat-label">Total Income</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--red-dim);color:var(--red)"><i class="fas fa-arrow-up"></i></div>
+          <!-- 🔌 Updated from API -->
+          <div class="stat-value" id="stat-out">
+            <span class="skeleton" style="width:80px;height:22px;display:inline-block"></span>
+          </div>
+          <div class="stat-label">Total Expenses</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--blue-dim);color:var(--blue)"><i class="fas fa-exchange-alt"></i></div>
+          <!-- 🔌 Updated from API -->
+          <div class="stat-value" id="stat-count">--</div>
+          <div class="stat-label">Transactions This Month</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--gold-dim);color:var(--gold)"><i class="fas fa-shield-alt"></i></div>
+          <div class="stat-value" id="stat-security">--</div>
+          <div class="stat-label">Security Score</div>
+        </div>
+      </div>
+
+      <!-- Security Alert — shown only if API returns an alert -->
+      <div class="alert alert-warning mb-16 hidden" id="security-alert">
+        <i class="fas fa-exclamation-triangle"></i>
+        <div>
+          <div style="font-weight:500;margin-bottom:2px">Security Alert</div>
+          <!-- 🔌 Updated from API -->
+          <div style="font-size:12px" id="security-alert-text"></div>
+        </div>
+      </div>
+
+      <!-- Recent Transactions -->
+      <div class="card">
+        <div class="card-title">
+          Recent Transactions
+          <a href="transactions.html" class="btn btn-ghost btn-sm">View All</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reference</th>
+                <th>Type</th>
+                <th>Beneficiary</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <!-- 🔌 Updated from API -->
+            <tbody id="recent-tx-tbody">
+              <!-- Skeleton Loading -->
+              <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">
+                <i class="fas fa-spinner fa-spin"></i> Loading...
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- end page-body -->
+  </div><!-- end main-content -->
+</div>
+
+<div id="toast-wrap" class="toast-wrap"></div>
+
+<script src="../config.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+// ════════════════════════════════════════════════════════════════
+// DASHBOARD — dashboard page logic
+// ════════════════════════════════════════════════════════════════
+
+// Store full account numbers for reveal toggle
+const _fullAccountNums = {};
+
+function toggleAccountNum(type) {
+  const el  = document.getElementById(type + '-num');
+  const num = _fullAccountNums[type];
+  if (!num) return;
+  const isHidden = el.textContent.includes('••••');
+  el.textContent = isHidden ? num : '•••• •••• •••• ' + num.slice(-4);
+  el.title = isHidden ? 'Click to hide' : 'Click to reveal';
+}
+
+// Build Sidebar
+buildSidebar('dashboard');
+
+// Load all data on page open — each section is independent
+async function loadDashboard() {
+
+  // ════════════════════════════════════════════════════════════
+  // 🔌 API CONNECTION POINT #1 — Balances
+  // ════════════════════════════════════════════════════════════
+  // Endpoint : GET /api/accounts
+  // Sends   : JWT in Header
+  // Receives: { accounts: [{ id, accountNumber, type, balance, status, ... }] }
+  // ════════════════════════════════════════════════════════════
+  try {
+    const { accounts } = await api.get('/accounts');
+
+    const checking = accounts.find(a => a.type === 'CHECKING');
+    const savings  = accounts.find(a => a.type === 'SAVINGS');
+
+    if (checking) {
+      _fullAccountNums['checking'] = checking.accountNumber;
+      document.getElementById('checking-num').textContent =
+        '•••• •••• •••• ' + checking.accountNumber.slice(-4);
+      document.getElementById('checking-balance').textContent =
+        formatAmount(checking.balance);
+    }
+
+    if (savings) {
+      _fullAccountNums['savings'] = savings.accountNumber;
+      document.getElementById('savings-num').textContent =
+        '•••• •••• •••• ' + savings.accountNumber.slice(-4);
+      document.getElementById('savings-balance').textContent =
+        formatAmount(savings.balance);
+    }
+  } catch (err) {
+    if (err?.status === 401) return;
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // 🔌 API CONNECTION POINT #2 — Statistics
+  // ════════════════════════════════════════════════════════════
+  // Endpoint : GET /api/accounts/stats
+  // Sends   : JWT in Header
+  // Receives: { totalIn, totalOut, transactionCount, securityScore }
+  // ════════════════════════════════════════════════════════════
+  try {
+    const stats = await api.get('/accounts/stats');
+    document.getElementById('stat-in').textContent       = formatAmount(stats.totalIn);
+    document.getElementById('stat-out').textContent      = formatAmount(stats.totalOut);
+    document.getElementById('stat-count').textContent    = stats.transactionCount;
+    document.getElementById('stat-security').textContent = (stats.securityScore || 100) + '%';
+  } catch { /* stats stay at -- */ }
+
+  // ════════════════════════════════════════════════════════════
+  // 🔌 API CONNECTION POINT #3 — Last 5 transactions
+  // ════════════════════════════════════════════════════════════
+  // Endpoint : GET /api/transactions?limit=5
+  // Sends   : JWT in Header
+  // Receives: { transactions: [...], total }
+  // ════════════════════════════════════════════════════════════
+  try {
+    const { transactions } = await api.get('/transactions?limit=5');
+    renderTransactions(transactions);
+  } catch {
+    document.getElementById('recent-tx-tbody').innerHTML =
+      `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">Failed to load transactions</td></tr>`;
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // 🔌 API CONNECTION POINT #4 — Security Alerts
+  // ════════════════════════════════════════════════════════════
+  // Endpoint : GET /api/auth/security-alerts
+  // Sends   : JWT in Header
+  // Receives: { hasAlert, message }
+  // ════════════════════════════════════════════════════════════
+  try {
+    const alerts = await api.get('/auth/security-alerts');
+    if (alerts.hasAlert) {
+      document.getElementById('security-alert').classList.remove('hidden');
+      document.getElementById('security-alert-text').textContent = alerts.message;
+      document.getElementById('notif-dot').style.display = 'block';
+    }
+  } catch { /* no alert shown */ }
+}
+
+// Render transaction rows
+function renderTransactions(transactions) {
+  const tbody = document.getElementById('recent-tx-tbody');
+
+  if (!transactions?.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">
+      No transactions yet
+    </td></tr>`;
+    return;
+  }
+
+  const typeBadge = {
+    TRANSFER_OUT: '<span class="badge badge-info">Outgoing Transfer</span>',
+    TRANSFER_IN : '<span class="badge badge-success">Incoming Transfer</span>',
+    DEPOSIT     : '<span class="badge badge-success">Deposit</span>',
+    WITHDRAWAL  : '<span class="badge badge-danger">Withdrawal</span>',
+  };
+  const statusBadge = {
+    COMPLETED: '<span class="badge badge-success">Completed</span>',
+    PENDING  : '<span class="badge badge-warning">Pending</span>',
+    FAILED   : '<span class="badge badge-danger">Failed</span>',
+    REJECTED : '<span class="badge badge-danger">Rejected</span>',
+  };
+
+  tbody.innerHTML = transactions.map(tx => {
+    const isIn   = ['TRANSFER_IN', 'DEPOSIT'].includes(tx.type);
+    const amount = (isIn ? '+' : '-') + formatAmount(tx.amount);
+    const cls    = isIn ? 'amount-pos' : 'amount-neg';
+
+    return `<tr>
+      <td class="td-mono">#${tx.reference?.slice(0,12) || '—'}</td>
+      <td>${typeBadge[tx.type] || tx.type}</td>
+      <td>${tx.counterpartName || tx.counterpart_name || '—'}</td>
+      <td style="color:var(--text2);font-size:12px">${formatDate(tx.createdAt || tx.created_at)}</td>
+      <td>${statusBadge[tx.status] || tx.status}</td>
+      <td class="${cls}">${amount}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Notification bell — scroll to security alert and clear dot
+document.getElementById('notif-btn').addEventListener('click', () => {
+  const alert = document.getElementById('security-alert');
+  if (!alert.classList.contains('hidden')) {
+    alert.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  document.getElementById('notif-dot').style.display = 'none';
+});
+
+// Start loading
+loadDashboard();
+</script>
+</body>
+</html>

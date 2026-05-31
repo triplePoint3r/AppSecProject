@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureBank — Money Transfer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/style.css">
+<style>
+.steps { display:flex; align-items:center; margin-bottom:28px; }
+.step  { display:flex; align-items:center; gap:8px; flex:1; }
+.step-num { width:28px; height:28px; border-radius:50%; background:var(--bg3); border:1px solid var(--border2); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:500; color:var(--text2); flex-shrink:0; transition:all .3s; }
+.step-num.done   { background:var(--green); border-color:var(--green); color:#fff; }
+.step-num.active { background:var(--gold);  border-color:var(--gold);  color:#0d1117; font-weight:600; }
+.step-label { font-size:12px; color:var(--text2); }
+.step-label.active { color:var(--gold); font-weight:500; }
+.step-line { flex:1; height:1px; background:var(--border); margin:0 8px; }
+.step-line.done { background:var(--green); }
+.step-panel { display:none; }
+.step-panel.active { display:block; }
+</style>
+</head>
+<body>
+
+<div class="app-wrap">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon"><i class="fas fa-landmark"></i></div>
+      <div class="sidebar-logo-text">SecureBank</div>
+    </div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebar-avatar">--</div>
+      <div>
+        <div class="sidebar-user-name" id="sidebar-name">Loading...</div>
+        <div class="sidebar-user-role" id="sidebar-role">--</div>
+      </div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-bottom">
+      <button class="btn btn-danger btn-full btn-sm" onclick="doLogout()">
+        <i class="fas fa-sign-out-alt"></i> Sign Out
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">Money Transfer</div>
+      <div class="topbar-actions">
+        <div class="flex-center gap-8" style="cursor:pointer" onclick="window.location.href='settings.html'">
+          <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#a8832a);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#0d1117" id="topbar-avatar">--</div>
+          <span style="font-size:13px" id="topbar-name">--</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="page-body">
+
+      <!-- Transfer Steps -->
+      <div class="steps">
+        <div class="step">
+          <div class="step-num active" id="s1">1</div>
+          <div class="step-label active" id="sl1">Details</div>
+        </div>
+        <div class="step-line" id="line1"></div>
+        <div class="step">
+          <div class="step-num" id="s2">2</div>
+          <div class="step-label" id="sl2">Review</div>
+        </div>
+        <div class="step-line" id="line2"></div>
+        <div class="step">
+          <div class="step-num" id="s3">3</div>
+          <div class="step-label" id="sl3">MFA Confirm</div>
+        </div>
+        <div class="step-line" id="line3"></div>
+        <div class="step">
+          <div class="step-num" id="s4">4</div>
+          <div class="step-label" id="sl4">Done</div>
+        </div>
+      </div>
+
+      <!-- ═══ Step 1: Transfer Details ═══ -->
+      <div class="step-panel active" id="panel-1">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Transfer Details</div>
+
+            <div class="form-group">
+              <label class="form-label">From Account</label>
+              <!-- 🔌 Filled from API -->
+              <select class="form-input" id="from-account">
+                <option value="">Loading...</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Beneficiary Account Number</label>
+              <div class="form-input-wrap">
+                <i class="fas fa-user fi"></i>
+                <input type="text" class="form-input" id="to-account"
+                       placeholder="SA00 0000 0000 0000"
+                       oninput="lookupBeneficiary(this.value)">
+              </div>
+              <!-- 🔌 Updated from API when beneficiary is found -->
+              <div id="beneficiary-found" class="hidden mt-8"
+                   style="display:none;flex-direction:column;gap:6px;padding:8px 12px;background:var(--green-dim);border:1px solid rgba(62,207,142,.2);border-radius:6px">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <i class="fas fa-check-circle" style="color:var(--green)"></i>
+                  <div style="font-size:12px;color:var(--green)">
+                    Verified — <strong id="beneficiary-name"></strong>
+                  </div>
+                </div>
+                <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);cursor:pointer;padding-left:4px">
+                  <input type="checkbox" id="save-beneficiary" style="accent-color:var(--gold)">
+                  Save to beneficiaries list
+                </label>
+              </div>
+              <div id="beneficiary-not-found" class="hidden mt-8"
+                   style="display:none;align-items:center;gap:8px;padding:8px 12px;background:var(--red-dim);border:1px solid rgba(224,82,82,.2);border-radius:6px">
+                <i class="fas fa-times-circle" style="color:var(--red)"></i>
+                <div style="font-size:12px;color:var(--red)">Account not found</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Amount ($)</label>
+              <div class="form-input-wrap">
+                <i class="fas fa-dollar-sign fi"></i>
+                <input type="number" class="form-input" id="amount"
+                       placeholder="0.00" min="0.01" step="0.01"
+                       oninput="checkMFARequired(this.value)">
+              </div>
+              <div class="error-msg" id="amount-err">Please enter a valid amount</div>
+              <!-- Shown for amounts > $500 -->
+              <div id="mfa-notice" class="hidden mt-8">
+                <div class="alert alert-warning" style="padding:8px 12px;margin-bottom:0">
+                  <i class="fas fa-shield-alt" style="font-size:12px"></i>
+                  <div style="font-size:11px">Amounts over $500 require an <strong>MFA code</strong> for confirmation</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Note (Optional)</label>
+              <input type="text" class="form-input" id="note"
+                     placeholder="Transfer reason..." maxlength="100">
+              <div style="font-size:10px;color:var(--text3);margin-top:4px">
+                <i class="fas fa-shield-alt" style="font-size:9px"></i>
+                Automatically sanitized with DOMPurify
+              </div>
+            </div>
+
+            <button class="btn btn-gold btn-full" onclick="goToStep2()">
+              Continue <i class="fas fa-arrow-right"></i>
+            </button>
+          </div>
+
+          <!-- Saved Beneficiaries -->
+          <div class="card">
+            <div class="card-title">Saved Beneficiaries</div>
+            <!-- 🔌 Filled from API -->
+            <div id="saved-beneficiaries" style="display:flex;flex-direction:column;gap:8px">
+              <div style="text-align:center;padding:20px;color:var(--text2);font-size:13px">
+                <i class="fas fa-spinner fa-spin"></i> Loading...
+              </div>
+            </div>
+            <div class="divider"></div>
+            <div style="font-size:12px;color:var(--text2);margin-bottom:8px" id="daily-limit-label">Daily Limit Used</div>
+            <!-- 🔌 Updated from API -->
+            <div class="progress-bar">
+              <div class="progress-fill" id="limit-fill" style="width:0%"></div>
+            </div>
+            <div class="flex-between mt-8">
+              <span style="font-size:11px;color:var(--text2)" id="limit-text">-- / --</span>
+              <span style="font-size:11px;color:var(--green)" id="limit-remaining">--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ Step 2: Review ═══ -->
+      <div class="step-panel" id="panel-2">
+        <div class="card" style="max-width:500px;margin:0 auto">
+          <div class="card-title">Review Transfer</div>
+          <div style="background:var(--bg3);border-radius:10px;padding:16px;margin-bottom:16px">
+            <div class="flex-between" style="margin-bottom:10px">
+              <span style="font-size:12px;color:var(--text2)">To</span>
+              <span style="font-size:13px;font-weight:500" id="review-name">--</span>
+            </div>
+            <div class="flex-between" style="margin-bottom:10px">
+              <span style="font-size:12px;color:var(--text2)">Account Number</span>
+              <span style="font-size:12px;font-family:monospace;color:var(--text2)" id="review-account">--</span>
+            </div>
+            <div class="flex-between" style="margin-bottom:10px">
+              <span style="font-size:12px;color:var(--text2)">Amount</span>
+              <span style="font-size:20px;font-family:'Playfair Display',serif;color:var(--red)" id="review-amount">--</span>
+            </div>
+            <div class="flex-between">
+              <span style="font-size:12px;color:var(--text2)">Fee</span>
+              <span style="font-size:12px;color:var(--text2)">$0.00 — Internal Transfer</span>
+            </div>
+          </div>
+          <div class="alert alert-info mb-16">
+            <i class="fas fa-shield-alt"></i>
+            <div style="font-size:11px">Will be encrypted with <strong>AES-256-CBC</strong> and recorded in Audit Log</div>
+          </div>
+          <div class="flex-center gap-16">
+            <button class="btn btn-ghost" onclick="goToPanel(1)">
+              <i class="fas fa-arrow-left"></i> Back
+            </button>
+            <button class="btn btn-gold" style="flex:1" id="confirm-btn" onclick="goToStep3()">
+              <i class="fas fa-lock"></i> Confirm & Send
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ Step 3: MFA ═══ -->
+      <div class="step-panel" id="panel-3" style="text-align:center">
+        <div class="card" style="max-width:400px;margin:0 auto">
+          <div style="width:56px;height:56px;background:var(--gold-dim);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:22px;color:var(--gold)">
+            <i class="fas fa-mobile-alt"></i>
+          </div>
+          <div style="font-size:16px;font-weight:500;margin-bottom:8px">MFA Confirmation</div>
+          <div style="font-size:12px;color:var(--text2);margin-bottom:20px">Enter your Google Authenticator code</div>
+          <div class="otp-wrap" style="justify-content:center">
+            <input class="otp-input" maxlength="1" type="tel" id="mfa-0" oninput="mfaNext(0)">
+            <input class="otp-input" maxlength="1" type="tel" id="mfa-1" oninput="mfaNext(1)">
+            <input class="otp-input" maxlength="1" type="tel" id="mfa-2" oninput="mfaNext(2)">
+            <input class="otp-input" maxlength="1" type="tel" id="mfa-3" oninput="mfaNext(3)">
+            <input class="otp-input" maxlength="1" type="tel" id="mfa-4" oninput="mfaNext(4)">
+            <input class="otp-input" maxlength="1" type="tel" id="mfa-5" oninput="mfaNext(5)">
+          </div>
+          <button class="btn btn-gold btn-full" id="execute-btn" onclick="executeTransfer()">
+            <i class="fas fa-check"></i> Confirm Transfer
+          </button>
+          <button class="btn btn-ghost btn-full mt-8" onclick="goToPanel(2)">Back</button>
+        </div>
+      </div>
+
+      <!-- ═══ Step 4: Success ═══ -->
+      <div class="step-panel" id="panel-4" style="text-align:center">
+        <div class="card" style="max-width:400px;margin:0 auto;padding:36px">
+          <div style="width:72px;height:72px;background:var(--green-dim);border:2px solid rgba(62,207,142,.3);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:30px;color:var(--green)">
+            <i class="fas fa-check"></i>
+          </div>
+          <div style="font-family:'Playfair Display',serif;font-size:22px;font-weight:600;margin-bottom:8px">Transfer Successful!</div>
+          <div style="font-size:13px;color:var(--text2);margin-bottom:20px">Transaction encrypted and recorded in Audit Log</div>
+          <div style="background:var(--bg3);border-radius:8px;padding:16px;margin-bottom:20px;text-align:left" id="receipt-details">
+            <div class="flex-between" style="margin-bottom:8px">
+              <span style="font-size:11px;color:var(--text2)">Reference</span>
+              <span style="font-family:monospace;font-size:13px;color:var(--gold);font-weight:500" id="success-reference">--</span>
+            </div>
+            <div class="flex-between" style="margin-bottom:8px">
+              <span style="font-size:11px;color:var(--text2)">To</span>
+              <span style="font-size:12px;font-weight:500" id="success-to">--</span>
+            </div>
+            <div class="flex-between" style="margin-bottom:8px">
+              <span style="font-size:11px;color:var(--text2)">Account</span>
+              <span style="font-size:11px;font-family:monospace;color:var(--text2)" id="success-account">--</span>
+            </div>
+            <div class="flex-between">
+              <span style="font-size:11px;color:var(--text2)">Amount</span>
+              <span style="font-size:16px;font-family:'Playfair Display',serif;color:var(--red);font-weight:600" id="success-amount">--</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-bottom:12px">
+            <button class="btn btn-ghost" style="flex:1" onclick="printReceipt()">
+              <i class="fas fa-print"></i> Print
+            </button>
+            <button class="btn btn-ghost" style="flex:1" onclick="downloadReceipt()">
+              <i class="fas fa-download"></i> Receipt
+            </button>
+          </div>
+          <a href="dashboard.html" class="btn btn-gold btn-full">Back to Dashboard</a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast-wrap" class="toast-wrap"></div>
+
+<script src="../config.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+buildSidebar('transfer');
+
+// ── State variables ────────────────────────────────────────────────
+let currentStep         = 1;
+let verifiedBeneficiary = null;
+let lookupTimer         = null;
+let dailyLimitData      = { used: 0, limit: 10000 }; // updated from API
+let fromAccountData     = null; // track selected account object
+
+// ── Load initial data ──────────────────────────────────────────────
+async function loadTransferData() {
+  try {
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #1 — Fetch Accounts
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : GET /api/accounts
+    // Receives : { accounts: [{ id, accountNumber, type, balance, ... }] }
+    // ════════════════════════════════════════════════════════════
+    const { accounts } = await api.get('/accounts');
+    const select = document.getElementById('from-account');
+    select.innerHTML = accounts
+      .filter(a => a.status === 'ACTIVE')
+      .map(a => `<option value="${a.id}">
+        ${a.type === 'CHECKING' ? 'Checking' : 'Savings'} — ••${a.accountNumber.slice(-4)} ($${parseFloat(a.balance).toFixed(2)})
+      </option>`)
+      .join('');
+
+    if (accounts[0]) {
+      fromAccountData = accounts[0];
+      loadDailyLimit(accounts[0]);
+    }
+
+    select.onchange = () => {
+      const acc = accounts.find(a => a.id === select.value);
+      if (acc) { fromAccountData = acc; loadDailyLimit(acc); }
+    };
+
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #2 — Saved Beneficiaries
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : GET /api/accounts/beneficiaries
+    // Receives : { beneficiaries: [{ name, accountNumber }] }
+    // ════════════════════════════════════════════════════════════
+    const { beneficiaries } = await api.get('/accounts/beneficiaries');
+    renderBeneficiaries(beneficiaries);
+
+  } catch (err) {
+    showToast('Failed to load data', 'danger');
+  }
+}
+
+function loadDailyLimit(account) {
+  const used      = parseFloat(account.usedToday || 0);
+  const limit     = parseFloat(account.dailyLimit || 10000);
+  const remaining = limit - used;
+  const pct       = Math.min((used / limit) * 100, 100);
+
+  dailyLimitData = { used, limit, remaining };
+
+  document.getElementById('limit-fill').style.width = pct + '%';
+  document.getElementById('limit-fill').style.background = pct >= 90 ? 'var(--red)' : '';
+  document.getElementById('limit-text').textContent = `$${used.toFixed(0)} / $${limit.toFixed(0)}`;
+  document.getElementById('limit-remaining').textContent = `Remaining $${remaining.toFixed(0)}`;
+}
+
+function renderBeneficiaries(list) {
+  const container = document.getElementById('saved-beneficiaries');
+  if (!list?.length) {
+    container.innerHTML = '<div style="text-align:center;padding:16px;color:var(--text2);font-size:12px">No saved beneficiaries</div>';
+    return;
+  }
+  container.innerHTML = list.map(b => `
+    <div onclick="fillBeneficiary('${b.accountNumber}','${b.name}')"
+         style="display:flex;align-items:center;justify-content:space-between;padding:10px;background:var(--bg3);border-radius:8px;cursor:pointer;border:1px solid var(--border)">
+      <div style="display:flex;align-items:center;gap:8px">
+        <div style="width:34px;height:34px;border-radius:50%;background:var(--blue-dim);color:var(--blue);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500">
+          ${b.name.split(' ').map(w=>w[0]).join('').slice(0,2)}
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:500">${b.name}</div>
+          <div style="font-size:11px;color:var(--text2)">••${b.accountNumber.slice(-6)}</div>
+        </div>
+      </div>
+      <i class="fas fa-arrow-right" style="color:var(--text3);font-size:12px"></i>
+    </div>`).join('');
+}
+
+// ── Beneficiary Lookup ─────────────────────────────────────────────
+function lookupBeneficiary(value) {
+  const acc = value.replace(/\s/g, '');
+  verifiedBeneficiary = null;
+  document.getElementById('beneficiary-found').style.display     = 'none';
+  document.getElementById('beneficiary-not-found').style.display = 'none';
+
+  if (acc.length < 10) return;
+
+  clearTimeout(lookupTimer);
+  lookupTimer = setTimeout(async () => {
+    try {
+      // ════════════════════════════════════════════════════════
+      // 🔌 API CONNECTION POINT #3 — Verify Beneficiary
+      // ════════════════════════════════════════════════════════
+      // Endpoint : GET /api/accounts/lookup?number=SA...
+      // Receives : { fullName, accountNumber }
+      // ════════════════════════════════════════════════════════
+      const data = await api.get(`/accounts/lookup?number=${acc}`);
+      verifiedBeneficiary = data;
+      document.getElementById('beneficiary-name').textContent = data.fullName;
+      document.getElementById('beneficiary-found').style.display = 'flex';
+    } catch {
+      document.getElementById('beneficiary-not-found').style.display = 'flex';
+    }
+  }, 600);
+}
+
+function fillBeneficiary(accNum, name) {
+  document.getElementById('to-account').value = accNum;
+  verifiedBeneficiary = { accountNumber: accNum, fullName: name };
+  document.getElementById('beneficiary-name').textContent     = name;
+  document.getElementById('beneficiary-found').style.display  = 'flex';
+  document.getElementById('beneficiary-not-found').style.display = 'none';
+}
+
+function checkMFARequired(value) {
+  const amount = parseFloat(value);
+  document.getElementById('mfa-notice').classList.toggle('hidden', !(amount > 500));
+}
+
+// ── Step Management ────────────────────────────────────────────────
+function goToPanel(n) {
+  currentStep = n;
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById('panel-' + i).classList.toggle('active', i === n);
+    const num = document.getElementById('s' + i);
+    const lbl = document.getElementById('sl' + i);
+    num.classList.remove('active', 'done');
+    lbl.classList.remove('active');
+    if      (i < n) { num.classList.add('done');   num.innerHTML = '<i class="fas fa-check" style="font-size:10px"></i>'; }
+    else if (i === n) { num.classList.add('active'); num.textContent = i; lbl.classList.add('active'); }
+    else             { num.textContent = i; }
+    const line = document.getElementById('line' + i);
+    if (line) line.classList.toggle('done', i < n);
+  }
+}
+
+function goToStep2() {
+  if (!verifiedBeneficiary) { showToast('Please enter a valid account number', 'warning'); return; }
+  const amount = parseFloat(document.getElementById('amount').value);
+  if (!amount || amount <= 0) {
+    document.getElementById('amount').classList.add('error');
+    document.getElementById('amount-err').style.display = 'block';
+    return;
+  }
+  document.getElementById('amount').classList.remove('error');
+  document.getElementById('amount-err').style.display = 'none';
+
+  // Check against daily remaining limit before proceeding
+  if (dailyLimitData.remaining > 0 && amount > dailyLimitData.remaining) {
+    showToast(`Amount exceeds your remaining daily limit ($${dailyLimitData.remaining.toFixed(0)})`, 'danger');
+    return;
+  }
+
+  document.getElementById('review-name').textContent    = verifiedBeneficiary.fullName;
+  document.getElementById('review-account').textContent = verifiedBeneficiary.accountNumber;
+  document.getElementById('review-amount').textContent  = '-' + formatAmount(amount);
+  goToPanel(2);
+}
+
+function goToStep3() {
+  const amount = parseFloat(document.getElementById('amount').value);
+  if (amount <= 500) { executeTransfer(); return; } // No MFA for small amounts
+  goToPanel(3);
+}
+
+function mfaNext(i) {
+  if (document.getElementById('mfa-'+i).value && i < 5)
+    document.getElementById('mfa-'+(i+1)).focus();
+}
+
+// ── Execute Transfer ───────────────────────────────────────────────
+async function executeTransfer() {
+  const amount   = parseFloat(document.getElementById('amount').value);
+  const mfaToken = [0,1,2,3,4,5].map(i =>
+    (document.getElementById('mfa-'+i)?.value || '')).join('');
+
+  // Use the visible button — panel-3 for MFA flow, panel-2 for direct flow (≤$500)
+  const isMfaPanel = document.getElementById('panel-3').classList.contains('active');
+  const btn = isMfaPanel
+    ? document.getElementById('execute-btn')
+    : document.getElementById('confirm-btn');
+
+  const originalLabel = isMfaPanel
+    ? '<i class="fas fa-check"></i> Confirm Transfer'
+    : '<i class="fas fa-lock"></i> Confirm & Send';
+
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+  btn.disabled  = true;
+
+  try {
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #4 — Execute Transfer
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : POST /api/transactions/transfer
+    // Sends   : { fromAccountId, toAccountNumber, amount, note, mfaToken }
+    // Receives: { success: true, reference: 'TXN-...' }
+    // ════════════════════════════════════════════════════════════
+    const result = await api.post('/transactions/transfer', {
+      fromAccountId  : document.getElementById('from-account').value,
+      toAccountNumber: verifiedBeneficiary.accountNumber,
+      amount,
+      note           : document.getElementById('note').value,
+      mfaToken: mfaToken || undefined,
+    });
+
+    // Populate receipt
+    document.getElementById('success-reference').textContent = '#' + result.reference;
+    document.getElementById('success-to').textContent        = verifiedBeneficiary.fullName;
+    document.getElementById('success-account').textContent   = verifiedBeneficiary.accountNumber;
+    document.getElementById('success-amount').textContent    = '-' + formatAmount(amount);
+
+    // Save beneficiary if checkbox is checked (only for manually typed accounts)
+    if (document.getElementById('save-beneficiary')?.checked) {
+      // ════════════════════════════════════════════════════════════
+      // 🔌 API CONNECTION POINT #5 — Save Beneficiary
+      // ════════════════════════════════════════════════════════════
+      // Endpoint : POST /api/accounts/beneficiaries
+      // Sends   : { name, accountNumber }
+      // Receives: { message }
+      // ════════════════════════════════════════════════════════════
+      try {
+        await api.post('/accounts/beneficiaries', {
+          name         : verifiedBeneficiary.fullName,
+          accountNumber: verifiedBeneficiary.accountNumber,
+        });
+      } catch { /* non-critical — transfer already succeeded */ }
+    }
+
+    goToPanel(4);
+
+  } catch (err) {
+    if      (err.status === 403) showToast('Invalid MFA code', 'danger');
+    else if (err.status === 400) showToast(err.message, 'danger');
+    else                          showToast('Transfer failed — please try again', 'danger');
+  } finally {
+    btn.innerHTML = originalLabel;
+    btn.disabled  = false;
+  }
+}
+
+// ── Receipt ────────────────────────────────────────────────────────
+function printReceipt() {
+  window.print();
+}
+
+function downloadReceipt() {
+  const ref    = document.getElementById('success-reference').textContent;
+  const to     = document.getElementById('success-to').textContent;
+  const acct   = document.getElementById('success-account').textContent;
+  const amount = document.getElementById('success-amount').textContent;
+  const date   = new Date().toLocaleString('en-US');
+  const lines  = [
+    'SecureBank — Transfer Receipt',
+    '='.repeat(36),
+    `Reference : ${ref}`,
+    `Date      : ${date}`,
+    `To        : ${to}`,
+    `Account   : ${acct}`,
+    `Amount    : ${amount}`,
+    '='.repeat(36),
+    'Transaction encrypted with AES-256-CBC',
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `receipt_${ref.replace('#','')}.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+loadTransferData();
+</script>
+</body>
+</html>

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<title>SecureBank — Account Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<div class="app-wrap">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon"><i class="fas fa-landmark"></i></div><div class="sidebar-logo-text">SecureBank</div></div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebar-avatar">--</div>
+      <div><div class="sidebar-user-name" id="sidebar-name">--</div><div class="sidebar-user-role" id="sidebar-role">--</div></div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-bottom"><button class="btn btn-danger btn-full btn-sm" onclick="doLogout()"><i class="fas fa-sign-out-alt"></i> Sign Out</button></div>
+  </aside>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">Account Management</div>
+      <div class="topbar-actions">
+        <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#a8832a);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#0d1117" id="topbar-avatar">--</div>
+        <span style="font-size:13px" id="topbar-name">--</span>
+      </div>
+    </header>
+
+    <div class="page-body">
+
+      <!-- Filters + Search -->
+      <div class="section-header mb-16">
+        <div class="flex-center gap-16">
+          <input type="text" class="form-input" id="search-input"
+                 placeholder="Search by name or email..."
+                 style="width:250px" oninput="searchDebounce()">
+          <select class="form-input" id="filter-role" style="width:140px" onchange="loadUsers()">
+            <option value="">All Roles</option>
+            <option value="CUSTOMER">Customer</option>
+            <option value="MANAGER">Manager</option>
+            <option value="AUDITOR">Auditor</option>
+          </select>
+          <select class="form-input" id="filter-status" style="width:140px" onchange="loadUsers()">
+            <option value="">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="locked">Locked</option>
+          </select>
+        </div>
+        <button class="btn btn-gold btn-sm" onclick="showAddUserModal()">
+          <i class="fas fa-plus"></i> New User
+        </button>
+      </div>
+
+      <!-- 🔌 Table filled from API -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>User</th><th>Role</th><th>Attempts</th>
+              <th>MFA</th><th>Last Login</th><th>Status</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody">
+            <tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text2)">
+              <i class="fas fa-spinner fa-spin"></i> Loading...
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add User Modal -->
+<div id="add-user-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;align-items:center;justify-content:center">
+  <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:28px;width:420px">
+    <div class="flex-between mb-16">
+      <div style="font-family:'Playfair Display',serif;font-size:18px;font-weight:600">Add User</div>
+      <button style="width:30px;height:30px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;font-size:16px" onclick="hideAddUserModal()">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Full Name</label>
+      <input type="text" class="form-input" id="new-user-name" placeholder="John Smith">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Email Address</label>
+      <input type="email" class="form-input" id="new-user-email" placeholder="user@securebank.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Role</label>
+      <select class="form-input" id="new-user-role">
+        <option value="CUSTOMER">Customer</option>
+        <option value="MANAGER">Manager</option>
+        <option value="AUDITOR">Auditor</option>
+      </select>
+    </div>
+    <div class="alert alert-info" style="margin-bottom:14px">
+      <i class="fas fa-info-circle"></i>
+      <div style="font-size:11px">An encrypted temporary password will be sent by email</div>
+    </div>
+    <div class="flex-center gap-16">
+      <button class="btn btn-ghost" onclick="hideAddUserModal()">Cancel</button>
+      <button class="btn btn-gold" style="flex:1" id="add-user-btn" onclick="createUser()">
+        <i class="fas fa-user-plus"></i> Create
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-wrap" class="toast-wrap"></div>
+<script src="../config.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+buildSidebar('admin-accounts');
+
+let searchTimer = null;
+function searchDebounce() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadUsers, 500);
+}
+
+async function loadUsers() {
+  const search = document.getElementById('search-input').value;
+  const role   = document.getElementById('filter-role').value;
+  const status = document.getElementById('filter-status').value;
+  const params = new URLSearchParams({ search, role, status });
+
+  document.getElementById('users-tbody').innerHTML =
+    `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text2)">
+      <i class="fas fa-spinner fa-spin"></i></td></tr>`;
+
+  try {
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #1 — Fetch Users
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : GET /api/admin/users?search=&role=&status=
+    // Receives : { users: [{ id, email, fullName, role, isActive, failedAttempts, mfaConfig, lastLoginAt }] }
+    // ════════════════════════════════════════════════════════════
+    const { users } = await api.get(`/admin/users?${params}`);
+
+    const roleBadge = {
+      CUSTOMER: '<span class="badge badge-info">Customer</span>',
+      MANAGER : '<span class="badge badge-danger">Manager</span>',
+      AUDITOR : '<span class="badge badge-gold">Auditor</span>',
+    };
+
+    document.getElementById('users-tbody').innerHTML = users.map(u => `
+      <tr>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div style="width:30px;height:30px;border-radius:50%;background:var(--blue-dim);color:var(--blue);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500">
+              ${u.fullName.split(' ').map(w=>w[0]).join('').slice(0,2)}
+            </div>
+            <div>
+              <div style="font-size:12px;font-weight:500">${u.fullName}</div>
+              <div style="font-size:11px;color:var(--text2)">${u.email}</div>
+            </div>
+          </div>
+        </td>
+        <td>${roleBadge[u.role]||u.role}</td>
+        <td style="font-size:12px;color:${u.failedAttempts || u.failed_attempts || 0>=3?'var(--red)':'var(--text2)'}">${u.failedAttempts || u.failed_attempts || 0} / 5</td>
+        <td>${(u.mfaEnabled || u.mfa_enabled || u.mfaConfig?.isEnabled)
+          ? '<span class="badge badge-success" style="font-size:10px">Enabled</span>'
+          : '<span class="badge badge-danger" style="font-size:10px">Disabled</span>'}</td>
+        <td style="font-size:11px;color:var(--text2)">${u.lastLoginAt || u.last_login_at ? formatDate(u.lastLoginAt || u.last_login_at) : '—'}</td>
+        <td>${u.isActive || u.is_active
+          ? '<span class="badge badge-success">Active</span>'
+          : '<span class="badge badge-gray">Inactive</span>'}</td>
+        <td>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-ghost btn-sm" title="Freeze" onclick="freezeUser('${u.id}',${u.isActive || u.is_active})">
+              <i class="fas ${u.isActive || u.is_active?'fa-lock':'fa-unlock'}"></i>
+            </button>
+            <button class="btn btn-ghost btn-sm" title="Terminate Sessions" onclick="forceLogout('${u.id}')">
+              <i class="fas fa-power-off"></i>
+            </button>
+          </div>
+        </td>
+      </tr>`).join('') || `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text2)">No results found</td></tr>`;
+
+  } catch { showToast('Failed to load users', 'danger'); }
+}
+
+async function freezeUser(userId, isActive) {
+  const action = isActive ? 'freeze' : 'activate';
+  if (!confirm(`Are you sure you want to ${action} this account?`)) return;
+
+  try {
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #2 — Freeze / Activate Account
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : PUT /api/admin/users/:id/freeze   or   /unfreeze
+    // Sends   : { reason: 'freeze reason' }
+    // ════════════════════════════════════════════════════════════
+    const endpoint = isActive ? 'freeze' : 'unfreeze';
+    await api.put(`/admin/users/${userId}/${endpoint}`, { reason: 'Administrative decision' });
+    showToast(isActive ? 'Account frozen' : 'Account activated', 'warning');
+    loadUsers();
+  } catch { showToast('Failed to change account status', 'danger'); }
+}
+
+async function forceLogout(userId) {
+  if (!confirm('Terminate all active sessions for this user?')) return;
+
+  try {
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #3 — Terminate User Sessions
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : DELETE /api/admin/users/:id/sessions
+    // ════════════════════════════════════════════════════════════
+    await api.del(`/admin/users/${userId}/sessions`);
+    showToast('User sessions terminated', 'info');
+  } catch { showToast('Failed to terminate sessions', 'danger'); }
+}
+
+async function createUser() {
+  const fullName = document.getElementById('new-user-name').value;
+  const email    = document.getElementById('new-user-email').value;
+  const role     = document.getElementById('new-user-role').value;
+  if (!fullName || !email) { showToast('Please fill in all required fields', 'warning'); return; }
+
+  const btn = document.getElementById('add-user-btn');
+  btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+  try {
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #4 — Create User
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : POST /api/admin/users
+    // Sends   : { fullName, email, role }
+    // Receives: { user: { id, email, ... } }
+    // ════════════════════════════════════════════════════════════
+    await api.post('/admin/users', { fullName, email, role });
+    showToast('User created and invitation email sent', 'success');
+    hideAddUserModal();
+    loadUsers();
+  } catch (err) {
+    showToast(err.message || 'Failed to create user', 'danger');
+  } finally {
+    btn.disabled = false; btn.innerHTML = '<i class="fas fa-user-plus"></i> Create';
+  }
+}
+
+function showAddUserModal() { document.getElementById('add-user-modal').style.display = 'flex'; }
+function hideAddUserModal() { document.getElementById('add-user-modal').style.display = 'none'; }
+
+loadUsers();
+</script>
+</body>
+</html>

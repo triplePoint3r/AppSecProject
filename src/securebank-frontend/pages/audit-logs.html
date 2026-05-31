@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8">
+  <title>SecureBank — Security Audit Log</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .log-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .log-row:last-child {
+      border-bottom: none;
+    }
+
+    .log-row:hover {
+      background: rgba(255, 255, 255, .02);
+    }
+
+    .log-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app-wrap">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-icon"><i class="fas fa-landmark"></i></div>
+        <div class="sidebar-logo-text">SecureBank</div>
+      </div>
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">--</div>
+        <div>
+          <div class="sidebar-user-name" id="sidebar-name">--</div>
+          <div class="sidebar-user-role" id="sidebar-role">--</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+      <div class="sidebar-bottom"><button class="btn btn-danger btn-full btn-sm" onclick="doLogout()"><i
+            class="fas fa-sign-out-alt"></i> Sign Out</button></div>
+    </aside>
+
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-title">Security Audit Log</div>
+        <div class="topbar-actions">
+          <div
+            style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#a8832a);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#0d1117"
+            id="topbar-avatar">--</div>
+          <span style="font-size:13px" id="topbar-name">--</span>
+        </div>
+      </header>
+
+      <div class="page-body">
+
+        <!-- Filters -->
+        <div class="card mb-16" style="margin-bottom:16px;padding:14px 18px">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:10px;align-items:end">
+            <div>
+              <label class="form-label">Search</label>
+              <input type="text" class="form-input" id="audit-search" placeholder="IP, action, user...">
+            </div>
+            <div>
+              <label class="form-label">Severity</label>
+              <select class="form-input" id="filter-severity">
+                <option value="">All</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="WARNING">Warning</option>
+                <option value="INFO">Info</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">Event Type</label>
+              <select class="form-input" id="audit-action">
+                <option value="">All</option>
+                <option value="LOGIN">Login</option>
+                <option value="TRANSFER">Transfer</option>
+                <option value="BRUTE_FORCE">Brute Force</option>
+                <option value="SQL_INJECTION">SQL Injection</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">Period</label>
+              <select class="form-input" id="audit-period">
+                <option value="24h">Last 24 Hours</option>
+                <option value="7d">Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;padding-bottom:1px">
+              <button class="btn btn-gold" onclick="loadAuditLogs()"><i class="fas fa-search"></i></button>
+              <button class="btn btn-ghost" onclick="exportAudit()"><i class="fas fa-download"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Summary Numbers -->
+        <!-- 🔌 Come from API -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+          <div
+            style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;text-align:center">
+            <div style="font-size:22px;font-weight:600" id="sum-total" class="skeleton" style="height:22px"></div>
+            <div style="font-size:11px;color:var(--text2)">Total Events</div>
+          </div>
+          <div
+            style="background:var(--red-dim);border:1px solid rgba(224,82,82,.2);border-radius:var(--radius);padding:14px;text-align:center">
+            <div style="font-size:22px;font-weight:600;color:var(--red)" id="sum-critical">--</div>
+            <div style="font-size:11px;color:var(--red)">Critical Events</div>
+          </div>
+          <div
+            style="background:rgba(240,180,60,.08);border:1px solid rgba(240,180,60,.2);border-radius:var(--radius);padding:14px;text-align:center">
+            <div style="font-size:22px;font-weight:600;color:#f0b43c" id="sum-warning">--</div>
+            <div style="font-size:11px;color:#f0b43c">Warnings</div>
+          </div>
+          <div
+            style="background:var(--green-dim);border:1px solid rgba(62,207,142,.2);border-radius:var(--radius);padding:14px;text-align:center">
+            <div style="font-size:22px;font-weight:600;color:var(--green)" id="sum-info">--</div>
+            <div style="font-size:11px;color:var(--green)">Info Events</div>
+          </div>
+        </div>
+
+        <!-- Events Table -->
+        <div class="card" style="padding:0">
+          <div
+            style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+            <div style="font-size:13px;font-weight:500">Event Log</div>
+            <div style="font-size:11px;color:var(--text2)">
+              <i class="fas fa-lock" style="font-size:10px"></i> Immutable — Cannot be deleted
+            </div>
+          </div>
+          <!-- 🔌 Filled from API -->
+          <div id="audit-logs-container">
+            <div style="text-align:center;padding:24px;color:var(--text2)">
+              <i class="fas fa-spinner fa-spin"></i> Loading...
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-wrap" class="toast-wrap"></div>
+  <script src="../config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/sidebar.js"></script>
+  <script>
+    buildSidebar('audit-logs');
+
+    async function loadAuditLogs() {
+      const search   = document.getElementById('audit-search').value;
+      const severity = document.getElementById('filter-severity').value;
+      const action   = document.getElementById('audit-action').value;
+      const period   = document.getElementById('audit-period').value;
+
+      document.getElementById('audit-logs-container').innerHTML =
+        '<div style="text-align:center;padding:24px;color:var(--text2)"><i class="fas fa-spinner fa-spin"></i></div>';
+
+      try {
+        // ════════════════════════════════════════════════════════════
+        // 🔌 API CONNECTION POINT #1 — Fetch Audit Logs
+        // ════════════════════════════════════════════════════════════
+        // Endpoint : GET /api/audit/logs?search=&severity=&action=&period=24h&limit=50
+        // Receives : {
+        //   logs: [{ id, action, result, severity, ipAddress, userId, user.fullName, createdAt, metadata }],
+        //   summary: { total, critical, warning, info }
+        // }
+        // ════════════════════════════════════════════════════════════
+        const params = new URLSearchParams({ search, severity, action, period, limit: 50 });
+        const { logs, summary } = await api.get(`/audit/logs?${params}`);
+
+        // Update summary
+        document.getElementById('sum-total').textContent = summary.critical + summary.warning + summary.info;
+        document.getElementById('sum-critical').textContent = summary.critical;
+        document.getElementById('sum-warning').textContent = summary.warning;
+        document.getElementById('sum-info').textContent = summary.info;
+        document.getElementById('sum-total').classList.remove('skeleton');
+
+        // Render rows
+        const colors = { CRITICAL: 'var(--red)', WARNING: '#f0b43c', INFO: 'var(--green)' };
+        const badges = { CRITICAL: 'badge-danger', WARNING: 'badge-warning', INFO: 'badge-success' };
+        const results = { SUCCESS: 'badge-success', FAILURE: 'badge-danger' };
+
+        document.getElementById('audit-logs-container').innerHTML = logs.map(log => `
+      <div class="log-row">
+        <div class="log-dot" style="background:${colors[log.severity] || 'var(--text3)'}"></div>
+        <div style="flex:1">
+          <div style="font-size:12px;font-weight:500;color:var(--text);margin-bottom:2px">${log.action}</div>
+          <div style="font-size:11px;color:var(--text3)">
+            ${log.user?.fullName || 'Unregistered'} ·
+            IP: ${log.ipAddress || log.ip_address || '—'} ·
+            ${(log.userAgent || log.user_agent || '—').split('/')[0]}
+          </div>
+          ${log.metadata ? `<div style="font-size:10px;color:var(--text3);margin-top:2px;font-family:monospace">${JSON.stringify(log.metadata)}</div>` : ''}
+        </div>
+        <div style="text-align:right;flex-shrink:0">
+          <span class="badge ${badges[log.severity]}" style="font-size:10px;display:block;margin-bottom:3px">${log.severity}</span>
+          <span class="badge ${results[log.result]}" style="font-size:10px;display:block;margin-bottom:3px">${log.result}</span>
+          <div style="font-size:10px;color:var(--text3)">${formatDate(log.createdAt || log.created_at)}</div>
+        </div>
+      </div>`).join('') ||
+          '<div style="text-align:center;padding:24px;color:var(--text2)">No events found</div>';
+
+      } catch { showToast('Failed to load audit log', 'danger'); }
+    }
+
+    async function exportAudit() {
+      try {
+        // ════════════════════════════════════════════════════════════
+        // 🔌 API CONNECTION POINT #2 — Export Audit Log
+        // ════════════════════════════════════════════════════════════
+        // Endpoint : GET /api/audit/export?format=csv&...
+        // Receives : CSV file (blob)
+        // Note    : Must use fetch() — window.open() cannot send JWT header
+        // ════════════════════════════════════════════════════════════
+        showToast('Preparing CSV download...', 'info');
+        const severity = document.getElementById('filter-severity').value || '';
+        const action   = document.getElementById('audit-action').value || '';
+        const period   = document.getElementById('audit-period').value || '';
+        const params   = new URLSearchParams({ format: 'csv', severity, action, period });
+
+        const token = _accessToken || sessionStorage.getItem('_token');
+        const res = await fetch(`${API_BASE}/audit/export?${params}`, {
+          headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+        });
+        if (!res.ok) { showToast('Export failed — please try again', 'danger'); return; }
+
+        const blob = await res.blob();
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        a.href     = url;
+        a.download = `audit_log_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch { showToast('Export failed', 'danger'); }
+    }
+
+    loadAuditLogs();
+  </script>
+</body>
+
+</html>

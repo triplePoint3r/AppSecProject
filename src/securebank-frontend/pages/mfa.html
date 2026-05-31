@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SecureBank — Two-Factor Authentication</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+
+<body>
+
+  <div class="auth-wrap">
+    <div class="auth-bg"></div>
+    <div class="auth-grid"></div>
+
+    <div class="auth-card" style="text-align:center">
+      <div class="auth-logo" style="justify-content:center">
+        <div class="auth-logo-icon"><i class="fas fa-landmark"></i></div>
+        <div class="auth-logo-text">SecureBank</div>
+      </div>
+
+      <div
+        style="width:64px;height:64px;background:var(--gold-dim);border:1px solid rgba(201,168,76,.3);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:26px;color:var(--gold)">
+        <i class="fas fa-mobile-alt"></i>
+      </div>
+
+      <div class="auth-title">Two-Factor Authentication</div>
+      <div class="auth-sub">Enter the 6-digit code from Google Authenticator</div>
+
+      <!-- 6 OTP digits -->
+      <div class="otp-wrap">
+        <input class="otp-input" maxlength="1" type="tel" id="otp-0" oninput="otpNext(0)">
+        <input class="otp-input" maxlength="1" type="tel" id="otp-1" oninput="otpNext(1)">
+        <input class="otp-input" maxlength="1" type="tel" id="otp-2" oninput="otpNext(2)">
+        <input class="otp-input" maxlength="1" type="tel" id="otp-3" oninput="otpNext(3)">
+        <input class="otp-input" maxlength="1" type="tel" id="otp-4" oninput="otpNext(4)">
+        <input class="otp-input" maxlength="1" type="tel" id="otp-5" oninput="otpNext(5)">
+      </div>
+
+      <!-- OTP expiry countdown -->
+      <div style="font-size:12px;color:var(--text2);margin-bottom:20px">
+        Code expires in
+        <span id="otp-timer" style="color:var(--gold);font-weight:500;font-family:monospace">00:30</span>
+      </div>
+
+      <button class="btn btn-gold btn-full" id="verify-btn" onclick="verifyMFA()">
+        <i class="fas fa-check-circle"></i> Verify
+      </button>
+
+      <button class="btn btn-ghost btn-full" style="margin-top:10px" onclick="window.location.href='../index.html'">
+        <i class="fas fa-arrow-left"></i> Back
+      </button>
+
+      <div class="divider"></div>
+
+      <div style="font-size:12px;color:var(--text2)">
+        Code not working?
+        <a href="#" onclick="sendBackupCode()" style="color:var(--gold);text-decoration:none">
+          Send backup code by email
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-wrap" class="toast-wrap"></div>
+
+  <script src="../config.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    // ════════════════════════════════════════════════════════════════
+    // MFA — two-factor authentication page logic
+    // ════════════════════════════════════════════════════════════════
+
+    // ── OTP countdown timer ───────────────────────────────────────
+    let otpInterval;
+    function startOTPTimer() {
+      let secs = 30;
+      clearInterval(otpInterval);
+      otpInterval = setInterval(() => {
+        secs--;
+        const m = String(Math.floor(secs / 60)).padStart(2, '0');
+        const s = String(secs % 60).padStart(2, '0');
+        document.getElementById('otp-timer').textContent = `${m}:${s}`;
+        if (secs <= 0) {
+          clearInterval(otpInterval);
+          document.getElementById('otp-timer').textContent = '00:00';
+          document.getElementById('otp-timer').style.color = 'var(--red)';
+        }
+      }, 1000);
+    }
+    startOTPTimer();
+
+    // ── Navigate between OTP fields ───────────────────────────────
+    function otpNext(i) {
+      const val = document.getElementById('otp-' + i).value;
+      if (val && i < 5) document.getElementById('otp-' + (i + 1)).focus();
+      // Backspace → go to previous field
+    }
+
+    document.querySelectorAll('.otp-input').forEach((inp, i) => {
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Backspace' && !inp.value && i > 0) {
+          document.getElementById('otp-' + (i - 1)).focus();
+        }
+      });
+    });
+
+    // ── Verify code ──────────────────────────────────────────────
+    async function verifyMFA() {
+      const token = [0, 1, 2, 3, 4, 5]
+        .map(i => document.getElementById('otp-' + i).value)
+        .join('');
+
+      if (token.length !== 6) {
+        showToast('Please enter the 6-digit code', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('verify-btn');
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying...';
+      btn.disabled = true;
+
+      try {
+        // ════════════════════════════════════════════════════════════
+        // 🔌 API CONNECTION POINT #1
+        // ════════════════════════════════════════════════════════════
+        // Endpoint : POST /api/auth/mfa/verify
+        // Sends   : { token }
+        // Receives: { success: true }
+        // ════════════════════════════════════════════════════════════
+        await api.post('/auth/mfa/verify', { token });
+
+        // ════════════════════════════════════════════════════════════
+        // 🔌 API CONNECTION POINT #2
+        // ════════════════════════════════════════════════════════════
+        // Endpoint : GET /api/auth/me
+        // Sends   : JWT in Header automatically
+        // Receives: { id, fullName, role, email }
+        // ════════════════════════════════════════════════════════════
+        const me = await api.get('/auth/me');
+
+        // Save user data for use in other pages
+        sessionStorage.setItem('user', JSON.stringify({
+          id: me.id,
+          fullName: me.fullName,
+          role: me.role,
+          email: me.email,
+        }));
+
+        // Redirect based on role
+        const roleRedirect = {
+          CUSTOMER: '../pages/dashboard.html',
+          MANAGER: '../pages/admin-dashboard.html',
+          AUDITOR: '../pages/audit-logs.html',
+        };
+
+        window.location.href = roleRedirect[me.role] || '../pages/dashboard.html';
+
+      } catch (err) {
+        if (err.status === 429) {
+          showToast('Too many attempts — please wait a minute', 'danger');
+        } else {
+          showToast('Invalid MFA code', 'danger');
+        }
+
+        // Reset OTP fields
+        [0, 1, 2, 3, 4, 5].forEach(i => {
+          document.getElementById('otp-' + i).value = '';
+        });
+        document.getElementById('otp-0').focus();
+        startOTPTimer();
+
+      } finally {
+        btn.innerHTML = '<i class="fas fa-check-circle"></i> Verify';
+        btn.disabled = false;
+      }
+    }
+
+    // ── Send backup code ──────────────────────────────────────────
+    async function sendBackupCode() {
+      try {
+        // ════════════════════════════════════════════════════════════
+        // 🔌 API CONNECTION POINT #3
+        // ════════════════════════════════════════════════════════════
+        // Endpoint : POST /api/auth/mfa/backup
+        // Sends   : {}
+        // Receives: { message: 'Code sent to your email' }
+        // ════════════════════════════════════════════════════════════
+        await api.post('/auth/mfa/backup', {});
+        showToast('Backup code sent to your email', 'info');
+      } catch {
+        showToast('Failed to send backup code', 'danger');
+      }
+    }
+
+    // ── Enter Key ────────────────────────────────────────────────
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') verifyMFA();
+    });
+  </script>
+</body>
+
+</html>

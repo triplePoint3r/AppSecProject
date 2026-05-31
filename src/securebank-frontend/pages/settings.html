@@ -1,0 +1,498 @@
+﻿<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SecureBank — Settings</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .sec-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+
+    .sec-item:last-child {
+      border-bottom: none;
+    }
+
+    .sec-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .session-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px;
+      background: var(--bg3);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app-wrap">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-icon"><i class="fas fa-landmark"></i></div>
+        <div class="sidebar-logo-text">SecureBank</div>
+      </div>
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">--</div>
+        <div>
+          <div class="sidebar-user-name" id="sidebar-name">--</div>
+          <div class="sidebar-user-role" id="sidebar-role">--</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+      <div class="sidebar-bottom"><button class="btn btn-danger btn-full btn-sm" onclick="doLogout()"><i
+            class="fas fa-sign-out-alt"></i> Sign Out</button></div>
+    </aside>
+
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-title">Settings</div>
+        <div class="topbar-actions">
+          <div
+            style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#a8832a);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#0d1117"
+            id="topbar-avatar">--</div>
+          <span style="font-size:13px" id="topbar-name">--</span>
+        </div>
+      </header>
+
+      <div class="page-body">
+        <div class="grid-2">
+
+          <!-- Change Password -->
+          <div class="card">
+            <div class="card-title"><i class="fas fa-lock" style="color:var(--gold)"></i> Change Password</div>
+            <div class="form-group">
+              <label class="form-label">Current Password</label>
+              <div class="form-input-wrap">
+                <i class="fas fa-lock fi"></i>
+                <input type="password" class="form-input" id="current-pw" placeholder="••••••••">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">New Password</label>
+              <div class="form-input-wrap">
+                <i class="fas fa-key fi"></i>
+                <input type="password" class="form-input" id="new-pw" placeholder="••••••••"
+                  oninput="checkStrength(this.value)">
+              </div>
+              <div class="progress-bar mt-8">
+                <div class="progress-fill" id="strength-bar" style="width:0%;background:var(--red)"></div>
+              </div>
+              <div style="font-size:10px;color:var(--text2);margin-top:4px" id="strength-label">Enter a password</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Confirm Password</label>
+              <div class="form-input-wrap">
+                <i class="fas fa-check fi"></i>
+                <input type="password" class="form-input" id="confirm-pw" placeholder="••••••••">
+              </div>
+            </div>
+            <div class="alert alert-info" style="font-size:11px;margin-bottom:14px">
+              <i class="fas fa-info-circle"></i>
+              <div>Stored with <strong>bcrypt (cost 12)</strong> — password is never stored in plain text</div>
+            </div>
+            <button class="btn btn-gold" id="pw-btn" onclick="changePassword()">Save Changes</button>
+          </div>
+
+          <!-- MFA Setup -->
+          <div class="card">
+            <div class="card-title"><i class="fas fa-mobile-alt" style="color:var(--gold)"></i> Two-Factor Authentication (MFA)
+            </div>
+            <div class="flex-between mb-16"
+              style="padding:12px;background:var(--bg3);border-radius:8px;border:1px solid var(--border)">
+              <div>
+                <div style="font-size:13px;font-weight:500">Google Authenticator</div>
+                <!-- 🔌 Status comes from API -->
+                <div style="font-size:11px" id="mfa-status-text">Loading...</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="mfa-toggle" onchange="toggleMFA(this.checked)">
+                <span class="slider"></span>
+              </label>
+            </div>
+            <!-- 🔌 QR Code comes from API -->
+            <div style="text-align:center;margin-bottom:16px" id="qr-section">
+              <div
+                style="width:120px;height:120px;background:var(--bg3);border-radius:8px;margin:0 auto;display:flex;align-items:center;justify-content:center;color:var(--text3)">
+                <i class="fas fa-qrcode" style="font-size:40px"></i>
+              </div>
+              <div style="font-size:11px;color:var(--text2);margin-top:8px">Click "Setup" to generate QR Code</div>
+            </div>
+            <!-- 🔌 Manual key comes from API -->
+            <div
+              style="font-size:11px;color:var(--text3);text-align:center;background:var(--bg3);padding:8px;border-radius:6px;font-family:monospace;letter-spacing:2px"
+              id="mfa-manual-key">
+              ------ ------ ------
+            </div>
+            <button class="btn btn-ghost btn-full mt-16" id="setup-mfa-btn" onclick="setupMFA()">
+              <i class="fas fa-sync"></i> Setup / Regenerate QR Code
+            </button>
+            <div id="mfa-confirm-section" class="hidden" style="margin-top:16px;padding:12px;background:var(--bg3);border-radius:8px;border:1px solid var(--border)">
+              <div style="font-size:13px;font-weight:500;margin-bottom:8px">Confirm Activation</div>
+              <div class="otp-wrap" style="margin:16px 0">
+                <input class="otp-input" maxlength="1" type="tel" id="c-otp-0" oninput="cOtpNext(0)">
+                <input class="otp-input" maxlength="1" type="tel" id="c-otp-1" oninput="cOtpNext(1)">
+                <input class="otp-input" maxlength="1" type="tel" id="c-otp-2" oninput="cOtpNext(2)">
+                <input class="otp-input" maxlength="1" type="tel" id="c-otp-3" oninput="cOtpNext(3)">
+                <input class="otp-input" maxlength="1" type="tel" id="c-otp-4" oninput="cOtpNext(4)">
+                <input class="otp-input" maxlength="1" type="tel" id="c-otp-5" oninput="cOtpNext(5)">
+              </div>
+              <button class="btn btn-gold btn-full" onclick="confirmMFA()">
+                <i class="fas fa-check-circle"></i> Enable MFA
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Sessions -->
+          <div class="card">
+            <div class="card-title"><i class="fas fa-desktop" style="color:var(--gold)"></i> Active Sessions</div>
+            <!-- 🔌 Filled from API -->
+            <div id="sessions-list">
+              <div style="text-align:center;padding:16px;color:var(--text2);font-size:13px">
+                <i class="fas fa-spinner fa-spin"></i> Loading...
+              </div>
+            </div>
+            <div class="mt-16">
+              <button class="btn btn-danger btn-sm" onclick="revokeAllSessions()">
+                <i class="fas fa-power-off"></i> Terminate All Other Sessions
+              </button>
+            </div>
+          </div>
+
+          <!-- Security Settings -->
+          <div class="card">
+            <div class="card-title"><i class="fas fa-shield-alt" style="color:var(--gold)"></i> Security Settings</div>
+            <div class="sec-item">
+              <div class="sec-icon" style="background:var(--blue-dim);color:var(--blue)"><i class="fas fa-bell"></i>
+              </div>
+              <div style="flex:1">
+                <div style="font-size:13px;font-weight:500">Login Notification</div>
+                <div style="font-size:11px;color:var(--text2)">Email alert on every login</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="notify-login" checked
+                  onchange="saveSetting('notify_login',this.checked)"><span class="slider"></span></label>
+            </div>
+            <div class="sec-item">
+              <div class="sec-icon" style="background:var(--gold-dim);color:var(--gold)"><i
+                  class="fas fa-map-marker-alt"></i></div>
+              <div style="flex:1">
+                <div style="font-size:13px;font-weight:500">New Location Alert</div>
+                <div style="font-size:11px;color:var(--text2)">Warning when logging in from a new country</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="notify-location" checked
+                  onchange="saveSetting('notify_location',this.checked)"><span class="slider"></span></label>
+            </div>
+            <div class="sec-item">
+              <div class="sec-icon" style="background:var(--red-dim);color:var(--red)"><i class="fas fa-clock"></i>
+              </div>
+              <div style="flex:1">
+                <div style="font-size:13px;font-weight:500">Auto Session Timeout</div>
+                <div style="font-size:11px;color:var(--text2)">10 min idle → auto sign out</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="auto-logout" checked
+                  onchange="saveSetting('auto_logout',this.checked)"><span class="slider"></span></label>
+            </div>
+            <div class="sec-item">
+              <div class="sec-icon" style="background:var(--green-dim);color:var(--green)"><i
+                  class="fas fa-dollar-sign"></i></div>
+              <div style="flex:1">
+                <div style="font-size:13px;font-weight:500">MFA for Large Transfers</div>
+                <div style="font-size:11px;color:var(--text2)">Required for amounts above $500</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="mfa-transfers" checked
+                  onchange="saveSetting('mfa_transfers',this.checked)"><span class="slider"></span></label>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-wrap" class="toast-wrap"></div>
+  <script src="../config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/sidebar.js"></script>
+  <script>
+    buildSidebar('settings');
+
+    async function loadSettings() {
+      // Each section loads independently — one failure doesn't block the others
+
+      // ════════════════════════════════════════════════════════════
+      // 🔌 API CONNECTION POINT #1 — MFA Status
+      // ════════════════════════════════════════════════════════════
+      // Endpoint : GET /api/auth/mfa/status
+      // Receives : { isEnabled, qrCode, manualKey }
+      // ════════════════════════════════════════════════════════════
+      try {
+        const mfaStatus = await api.get('/auth/mfa/status');
+        document.getElementById('mfa-toggle').checked = mfaStatus.isEnabled || mfaStatus.is_enabled;
+        document.getElementById('mfa-status-text').textContent = mfaStatus.isEnabled || mfaStatus.is_enabled
+          ? '✅ Enabled' : '❌ Disabled';
+        document.getElementById('mfa-status-text').style.color = mfaStatus.isEnabled || mfaStatus.is_enabled
+          ? 'var(--green)' : 'var(--red)';
+
+        if (mfaStatus.qrCode || mfaStatus.qr_code) {
+          document.getElementById('qr-section').innerHTML =
+            `<img src="${mfaStatus.qrCode || mfaStatus.qr_code}" style="width:120px;border-radius:8px;margin:0 auto;display:block">
+         <div style="font-size:11px;color:var(--text2);margin-top:8px">Scan QR with Google Authenticator</div>`;
+          document.getElementById('mfa-manual-key').textContent = mfaStatus.manualKey || '—';
+        }
+      } catch { /* MFA section stays in default state */ }
+
+      // ════════════════════════════════════════════════════════════
+      // 🔌 API CONNECTION POINT #2 — Active Sessions
+      // ════════════════════════════════════════════════════════════
+      // Endpoint : GET /api/auth/sessions
+      // Receives : { sessions: [{ id, ipAddress, userAgent, createdAt, isCurrent }] }
+      // ════════════════════════════════════════════════════════════
+      try {
+        const { sessions } = await api.get('/auth/sessions');
+        renderSessions(sessions);
+      } catch {
+        document.getElementById('sessions-list').innerHTML =
+          '<div style="text-align:center;padding:16px;color:var(--text2);font-size:12px">Failed to load sessions</div>';
+      }
+
+      // ════════════════════════════════════════════════════════════
+      // 🔌 API CONNECTION POINT #3 — Security Settings
+      // ════════════════════════════════════════════════════════════
+      // Endpoint : GET /api/users/security-settings
+      // Receives : { notify_login, notify_location, auto_logout, mfa_transfers }
+      // ════════════════════════════════════════════════════════════
+      try {
+        const settings = await api.get('/users/security-settings');
+        document.getElementById('notify-login').checked = settings.notify_login ?? true;
+        document.getElementById('notify-location').checked = settings.notify_location ?? true;
+        document.getElementById('auto-logout').checked = settings.auto_logout ?? true;
+        document.getElementById('mfa-transfers').checked = settings.mfa_transfers ?? true;
+      } catch { /* toggles stay at default checked state */ }
+    }
+
+    function renderSessions(sessions) {
+      const container = document.getElementById('sessions-list');
+      if (!sessions?.length) {
+        container.innerHTML = '<div style="text-align:center;padding:16px;color:var(--text2);font-size:12px">No other sessions</div>';
+        return;
+      }
+      container.innerHTML = sessions.map(s => `
+    <div class="session-item">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:34px;height:34px;border-radius:9px;background:${s.isCurrent || s.is_current ? 'var(--green-dim)' : 'var(--red-dim)'};color:${s.isCurrent || s.is_current ? 'var(--green)' : 'var(--red)'};display:flex;align-items:center;justify-content:center">
+          <i class="fas ${s.userAgent || s.user_agent || '—'?.includes('Mobile') ? 'fa-mobile-alt' : 'fa-desktop'}"></i>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:500">${s.isCurrent || s.is_current ? 'Current Session' : (s.userAgent || s.user_agent || '—'?.split('/')[0] || 'Unknown Device')}</div>
+          <div style="font-size:11px;color:var(--text2)">IP: ${s.ipAddress || s.ip_address || '—' || '—'} · ${formatDate(s.createdAt || s.created_at)}</div>
+        </div>
+      </div>
+      ${s.isCurrent || s.is_current
+          ? '<span class="badge badge-success">Current</span>'
+          : `<button class="btn btn-danger btn-sm" onclick="revokeSession('${s.id}')"><i class="fas fa-times"></i></button>`}
+    </div>`).join('');
+    }
+
+    async function changePassword() {
+      const current = document.getElementById('current-pw').value;
+      const newPw = document.getElementById('new-pw').value;
+      const confirm = document.getElementById('confirm-pw').value;
+
+      if (!current || !newPw) { showToast('Please enter the required passwords', 'warning'); return; }
+      if (newPw.length < 8)  { showToast('New password must be at least 8 characters', 'warning'); return; }
+      if (newPw !== confirm)  { showToast('Passwords do not match', 'warning'); return; }
+
+      const btn = document.getElementById('pw-btn');
+      btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+      try {
+        // ════════════════════════════════════════════════════════════
+        // 🔌 API CONNECTION POINT #4 — Change Password
+        // ════════════════════════════════════════════════════════════
+        // Endpoint : PUT /api/auth/password
+        // Sends   : { currentPassword, newPassword }
+        // Receives: { message }
+        // ════════════════════════════════════════════════════════════
+        await api.put('/auth/password', { currentPassword: current, newPassword: newPw });
+        showToast('Password changed successfully', 'success');
+        document.getElementById('current-pw').value = '';
+        document.getElementById('new-pw').value = '';
+        document.getElementById('confirm-pw').value = '';
+      } catch (err) {
+        showToast(err.message || 'Failed to change password', 'danger');
+      } finally {
+        btn.disabled = false; btn.innerHTML = 'Save Changes';
+      }
+    }
+
+    function cOtpNext(i) {
+      const current = document.getElementById('c-otp-' + i);
+      if (current && current.value && i < 5) {
+        document.getElementById('c-otp-' + (i + 1)).focus();
+      }
+    }
+
+    async function confirmMFA() {
+      const token = [0, 1, 2, 3, 4, 5].map(i => document.getElementById('c-otp-' + i).value).join('');
+
+      if (token.length !== 6) {
+        showToast('Please enter the 6-digit code', 'warning');
+        return;
+      }
+
+      const btn = document.querySelector('#mfa-confirm-section .btn-gold');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+      }
+
+      try {
+        await api.post('/auth/mfa/verify', { token });
+        showToast('MFA enabled successfully ✅', 'success');
+        document.getElementById('mfa-toggle').checked = true;
+        document.getElementById('mfa-status-text').textContent = '✅ Enabled';
+        document.getElementById('mfa-status-text').style.color = 'var(--green)';
+        document.getElementById('mfa-confirm-section').classList.add('hidden');
+      } catch (err) {
+        showToast(err?.message || 'Invalid code — please try again', 'danger');
+        [0, 1, 2, 3, 4, 5].forEach(i => document.getElementById('c-otp-' + i).value = '');
+        document.getElementById('c-otp-0').focus();
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fas fa-check-circle"></i> Enable MFA';
+        }
+      }
+    }
+
+    async function setupMFA() {
+      try {
+        const { qrCode, manualKey } = await api.post('/auth/mfa/setup', {});
+        document.getElementById('qr-section').innerHTML =
+          `<img src="${qrCode}" style="width:120px;border-radius:8px;margin:0 auto;display:block">
+         <div style="font-size:11px;color:var(--text2);margin-top:8px">Scan QR with Google Authenticator</div>`;
+        document.getElementById('mfa-manual-key').textContent = manualKey;
+        document.getElementById('mfa-confirm-section').classList.remove('hidden');
+        document.getElementById('c-otp-0').value = '';
+        document.getElementById('c-otp-0').focus();
+        showToast('Scan QR then enter code to activate', 'info');
+      } catch {
+        document.getElementById('mfa-toggle').checked = false;
+        showToast('Failed to setup MFA', 'danger');
+      }
+    }
+
+    async function toggleMFA(enabled) {
+      try {
+        if (enabled) {
+          await setupMFA();
+          return;
+        }
+
+        // Require explicit confirmation before disabling MFA
+        if (!confirm('Are you sure you want to disable Two-Factor Authentication?\nThis will reduce your account security.')) {
+          document.getElementById('mfa-toggle').checked = true;
+          return;
+        }
+
+        await api.post('/auth/mfa/disable', {});
+        document.getElementById('mfa-status-text').textContent = '❌ Disabled';
+        document.getElementById('mfa-status-text').style.color = 'var(--red)';
+        document.getElementById('mfa-confirm-section').classList.add('hidden');
+        showToast('MFA disabled', 'warning');
+      } catch {
+        document.getElementById('mfa-toggle').checked = !enabled;
+        showToast('Failed to change MFA status', 'danger');
+      }
+    }
+
+    async function revokeSession(sessionId) {
+      try {
+        // ════════════════════════════════════════════════════════════
+        // 🔌 API CONNECTION POINT #7 — Terminate Session
+        // ════════════════════════════════════════════════════════════
+        // Endpoint : DELETE /api/auth/sessions/:id
+        // ════════════════════════════════════════════════════════════
+        await api.del(`/auth/sessions/${sessionId}`);
+        showToast('Session terminated', 'warning');
+
+        loadSettings();
+      } catch { showToast('Failed to terminate session', 'danger'); }
+    }
+
+    async function revokeAllSessions() {
+      try {
+        // ════════════════════════════════════════════════════════════
+        // 🔌 API CONNECTION POINT #8 — Terminate All Sessions
+        // ════════════════════════════════════════════════════════════
+        // Endpoint : DELETE /api/auth/sessions
+        // ════════════════════════════════════════════════════════════
+        await api.del('/auth/sessions');
+        showToast('All other sessions terminated', 'warning');
+
+        loadSettings();
+      } catch { showToast('Failed to terminate sessions', 'danger'); }
+    }
+
+    async function saveSetting(key, value) {
+      try {
+        // ════════════════════════════════════════════════════════════
+        // 🔌 API CONNECTION POINT #9 — Save Settings
+        // ════════════════════════════════════════════════════════════
+        // Endpoint : PUT /api/users/security-settings
+        // Sends   : { [key]: value }
+        // ════════════════════════════════════════════════════════════
+        await api.put('/users/security-settings', { [key]: value });
+        showToast('Setting saved', 'success');
+      } catch { showToast('Failed to save setting', 'danger'); }
+    }
+
+    function checkStrength(pw) {
+      let score = 0;
+      if (pw.length >= 8) score++;
+      if (/[A-Z]/.test(pw)) score++;
+      if (/[0-9]/.test(pw)) score++;
+      if (/[^A-Za-z0-9]/.test(pw)) score++;
+      const levels = [
+        { pct: 0, color: 'var(--red)', label: 'Enter a password' },
+        { pct: 25, color: 'var(--red)', label: 'Very weak' },
+        { pct: 50, color: '#f0b43c', label: 'Medium' },
+        { pct: 75, color: 'var(--blue)', label: 'Good' },
+        { pct: 100, color: 'var(--green)', label: 'Very strong ✓' },
+      ];
+      const l = levels[score];
+      document.getElementById('strength-bar').style.cssText = `width:${l.pct}%;background:${l.color}`;
+      Object.assign(document.getElementById('strength-label').style, { color: l.color });
+      document.getElementById('strength-label').textContent = l.label;
+    }
+
+    loadSettings();
+  </script>
+</body>
+
+</html>
+

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureBank — Account Statement</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<div class="app-wrap">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon"><i class="fas fa-landmark"></i></div><div class="sidebar-logo-text">SecureBank</div></div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebar-avatar">--</div>
+      <div><div class="sidebar-user-name" id="sidebar-name">Loading...</div><div class="sidebar-user-role" id="sidebar-role">--</div></div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-bottom"><button class="btn btn-danger btn-full btn-sm" onclick="doLogout()"><i class="fas fa-sign-out-alt"></i> Sign Out</button></div>
+  </aside>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">Account Statement</div>
+      <div class="topbar-actions">
+        <div class="flex-center gap-8" style="cursor:pointer">
+          <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#a8832a);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#0d1117" id="topbar-avatar">--</div>
+          <span style="font-size:13px" id="topbar-name">--</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="page-body">
+
+      <!-- Search Filters -->
+      <div class="card mb-16" style="margin-bottom:16px;padding:16px 20px">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:12px;align-items:end">
+          <div>
+            <label class="form-label">From Date</label>
+            <input type="date" class="form-input" id="filter-from">
+          </div>
+          <div>
+            <label class="form-label">To Date</label>
+            <input type="date" class="form-input" id="filter-to">
+          </div>
+          <div>
+            <label class="form-label">Type</label>
+            <select class="form-input" id="filter-type">
+              <option value="">All</option>
+              <option value="TRANSFER_IN">Incoming</option>
+              <option value="TRANSFER_OUT">Outgoing</option>
+              <option value="DEPOSIT">Deposit</option>
+              <option value="WITHDRAWAL">Withdrawal</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Status</label>
+            <select class="form-input" id="filter-status">
+              <option value="">All</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="PENDING">Pending</option>
+              <option value="FAILED">Failed</option>
+            </select>
+          </div>
+          <div style="padding-bottom:1px">
+            <button class="btn btn-gold" onclick="currentPage=0;loadTransactions()"><i class="fas fa-search"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <div class="section-title">
+          Transaction Log
+          <!-- 🔌 Updated from API -->
+          <span style="font-size:12px;color:var(--text2);margin-left:8px" id="tx-count"></span>
+        </div>
+        <div class="flex-center gap-16">
+          <button class="btn btn-ghost btn-sm" onclick="exportData('csv')"><i class="fas fa-file-csv"></i> CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportData('pdf')"><i class="fas fa-file-pdf"></i> PDF</button>
+        </div>
+      </div>
+
+      <!-- 🔌 Table filled from API -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Reference</th><th>Type</th><th>Beneficiary</th>
+              <th>Account</th><th>Date</th><th>Security</th>
+              <th>Status</th><th>Amount</th>
+            </tr>
+          </thead>
+          <tbody id="tx-tbody">
+            <tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text2)">
+              <i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div class="flex-between mt-16" id="pagination" style="display:none">
+        <button class="btn btn-ghost btn-sm" id="prev-btn" onclick="changePage(-1)">
+          <i class="fas fa-chevron-left"></i> Previous
+        </button>
+        <span style="font-size:12px;color:var(--text2)" id="page-info">Page 1</span>
+        <button class="btn btn-ghost btn-sm" id="next-btn" onclick="changePage(1)">
+          Next <i class="fas fa-chevron-right"></i>
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast-wrap" class="toast-wrap"></div>
+<script src="../config.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+buildSidebar('transactions');
+
+let currentPage = 0;
+const LIMIT = 20;
+
+async function loadTransactions() {
+  const from   = document.getElementById('filter-from').value;
+  const to     = document.getElementById('filter-to').value;
+  const type   = document.getElementById('filter-type').value;
+  const status = document.getElementById('filter-status').value;
+  const offset = currentPage * LIMIT;
+
+  const params = new URLSearchParams({ from, to, type, status, limit: LIMIT, offset });
+
+  document.getElementById('tx-tbody').innerHTML =
+    `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text2)">
+      <i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>`;
+
+  try {
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #1 — Fetch Transactions
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : GET /api/transactions?from=&to=&type=&status=&limit=20&offset=0
+    // Receives : { transactions: [...], total }
+    // ════════════════════════════════════════════════════════════
+    const { transactions, total } = await api.get(`/transactions?${params}`);
+
+    document.getElementById('tx-count').textContent = `(${total} transactions)`;
+
+    const typeBadge = {
+      TRANSFER_OUT: '<span class="badge badge-info">Outgoing Transfer</span>',
+      TRANSFER_IN : '<span class="badge badge-success">Incoming Transfer</span>',
+      DEPOSIT     : '<span class="badge badge-success">Deposit</span>',
+      WITHDRAWAL  : '<span class="badge badge-danger">Withdrawal</span>',
+    };
+    const statusBadge = {
+      COMPLETED: '<span class="badge badge-success">Completed</span>',
+      PENDING  : '<span class="badge badge-warning">Pending</span>',
+      FAILED   : '<span class="badge badge-danger">Failed</span>',
+    };
+
+    document.getElementById('tx-tbody').innerHTML = transactions.map(tx => {
+      const isIn   = ['TRANSFER_IN','DEPOSIT'].includes(tx.type);
+      const amount = (isIn?'+':'-') + formatAmount(tx.amount);
+      const cls    = isIn ? 'amount-pos' : 'amount-neg';
+      return `<tr>
+        <td class="td-mono">#${(tx.reference||'').slice(0,12)}</td>
+        <td>${typeBadge[tx.type]||tx.type}</td>
+        <td>${tx.counterpartName || tx.counterpart_name || '—'}</td>
+        <td class="td-mono">••${(tx.accountNumber||'----').slice(-4)}</td>
+        <td style="font-size:11px;color:var(--text2)">${formatDate(tx.createdAt)}</td>
+        <td>${tx.mfaVerified || tx.mfa_verified?'<span style="font-size:10px;color:var(--gold)">🔒 MFA</span>':'—'}</td>
+        <td>${statusBadge[tx.status]||tx.status}</td>
+        <td class="${cls}">${amount}</td>
+      </tr>`;
+    }).join('') || `<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text2)">No results found</td></tr>`;
+
+    // Pagination
+    const totalPages = Math.ceil(total / LIMIT);
+    if (totalPages > 1) {
+      document.getElementById('pagination').style.display = 'flex';
+      document.getElementById('page-info').textContent = `Page ${currentPage+1} of ${totalPages}`;
+      document.getElementById('prev-btn').disabled = currentPage === 0;
+      document.getElementById('next-btn').disabled = currentPage >= totalPages - 1;
+    }
+
+  } catch { showToast('Failed to load transactions', 'danger'); }
+}
+
+function changePage(dir) { currentPage += dir; loadTransactions(); }
+
+async function exportData(format) {
+  if (format !== 'csv') { showToast('PDF export is not yet available', 'info'); return; }
+  try {
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #2 — Export
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : GET /api/transactions/export?format=csv&...
+    // Receives : CSV file (blob)
+    // Note    : Must use fetch() — window.open() cannot send JWT header
+    // ════════════════════════════════════════════════════════════
+    showToast('Preparing CSV download...', 'info');
+    const from   = document.getElementById('filter-from').value || '';
+    const to     = document.getElementById('filter-to').value || '';
+    const type   = document.getElementById('filter-type').value || '';
+    const status = document.getElementById('filter-status').value || '';
+    const params = new URLSearchParams({ format, from, to, type, status });
+
+    const token = _accessToken || sessionStorage.getItem('_token');
+    const res = await fetch(`${API_BASE}/transactions/export?${params}`, {
+      headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+    });
+    if (!res.ok) { showToast('Export failed — please try again', 'danger'); return; }
+
+    const blob = await res.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `transactions_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch { showToast('Export failed', 'danger'); }
+}
+
+loadTransactions();
+</script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureBank — Admin Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="../css/style.css">
+<style>
+.audit-row { display:flex; align-items:center; gap:12px; padding:11px 16px; border-bottom:1px solid var(--border); }
+.audit-row:last-child { border-bottom:none; }
+.audit-row:hover { background:rgba(255,255,255,.02); }
+.audit-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.audit-info { flex:1; }
+.audit-action { font-size:12px; font-weight:500; color:var(--text); }
+.audit-meta { font-size:11px; color:var(--text3); margin-top:2px; }
+.audit-time { font-size:11px; color:var(--text3); white-space:nowrap; }
+</style>
+</head>
+<body>
+
+<div class="app-wrap">
+  <aside class="sidebar">
+    <div class="sidebar-logo"><div class="sidebar-logo-icon"><i class="fas fa-landmark"></i></div><div class="sidebar-logo-text">SecureBank</div></div>
+    <div class="sidebar-user">
+      <div class="sidebar-avatar" id="sidebar-avatar">--</div>
+      <div><div class="sidebar-user-name" id="sidebar-name">--</div><div class="sidebar-user-role" id="sidebar-role">--</div></div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-bottom"><button class="btn btn-danger btn-full btn-sm" onclick="doLogout()"><i class="fas fa-sign-out-alt"></i> Sign Out</button></div>
+  </aside>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="topbar-title">Admin Center</div>
+      <div class="topbar-actions">
+        <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#a8832a);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#0d1117" id="topbar-avatar">--</div>
+        <span style="font-size:13px" id="topbar-name">--</span>
+      </div>
+    </header>
+
+    <div class="page-body">
+
+      <!-- System Statistics -->
+      <div class="grid-4 mb-16" style="margin-bottom:16px">
+        <!-- 🔌 All numbers come from API -->
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--blue-dim);color:var(--blue)"><i class="fas fa-users"></i></div>
+          <div class="stat-value skeleton" id="stat-users" style="height:22px;width:80px"></div>
+          <div class="stat-label">Total Users</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--green-dim);color:var(--green)"><i class="fas fa-exchange-alt"></i></div>
+          <div class="stat-value skeleton" id="stat-volume" style="height:22px;width:80px"></div>
+          <div class="stat-label">Today's Transaction Volume</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--red-dim);color:var(--red)"><i class="fas fa-ban"></i></div>
+          <div class="stat-value skeleton" id="stat-rejected" style="height:22px;width:80px"></div>
+          <div class="stat-label">Rejected Requests Today</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon" style="background:var(--gold-dim);color:var(--gold)"><i class="fas fa-shield-alt"></i></div>
+          <div class="stat-value skeleton" id="stat-events" style="height:22px;width:80px"></div>
+          <div class="stat-label">Critical Security Events</div>
+        </div>
+      </div>
+
+      <!-- Security Alert -->
+      <div class="alert alert-danger mb-16 hidden" id="security-alert">
+        <i class="fas fa-exclamation-triangle"></i>
+        <div>
+          <div style="font-weight:500;margin-bottom:2px">Urgent Security Alert</div>
+          <!-- 🔌 Updated from API -->
+          <div style="font-size:12px" id="alert-text"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+
+        <!-- Recent Failed Login Attempts -->
+        <div class="card" style="padding:0">
+          <div style="padding:14px 18px;border-bottom:1px solid var(--border)">
+            <span style="font-size:13px;font-weight:500">Recent Failed Login Attempts</span>
+          </div>
+          <!-- 🔌 Filled from API -->
+          <div id="failed-logins">
+            <div style="text-align:center;padding:20px;color:var(--text2)">
+              <i class="fas fa-spinner fa-spin"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Blocked IPs -->
+        <div class="card">
+          <div class="card-title">
+            Blocked IP Addresses
+            <!-- 🔌 Count comes from API -->
+            <span class="badge badge-danger" id="blocked-count">--</span>
+          </div>
+          <!-- 🔌 Filled from API -->
+          <div id="blocked-ips">
+            <div style="text-align:center;padding:20px;color:var(--text2)">
+              <i class="fas fa-spinner fa-spin"></i>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-wrap" class="toast-wrap"></div>
+<script src="../config.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/sidebar.js"></script>
+<script>
+buildSidebar('admin-dashboard');
+
+async function loadAdminDashboard() {
+  try {
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #1 — System Statistics
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : GET /api/admin/stats
+    // Receives : { totalUsers, dailyVolume, rejectedToday, criticalEvents }
+    // ════════════════════════════════════════════════════════════
+    const stats = await api.get('/admin/stats');
+
+    document.getElementById('stat-users').textContent    = stats.totalUsers;
+    document.getElementById('stat-volume').textContent   = formatAmount(stats.dailyVolume);
+    document.getElementById('stat-rejected').textContent = stats.rejectedToday;
+    document.getElementById('stat-events').textContent   = stats.criticalEvents;
+
+    // Remove skeleton
+    ['stat-users','stat-volume','stat-rejected','stat-events'].forEach(id => {
+      document.getElementById(id).classList.remove('skeleton');
+    });
+
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #2 — Security Alerts
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : GET /api/admin/security-alerts
+    // Receives : { hasAlert, message, severity }
+    // ════════════════════════════════════════════════════════════
+    const alerts = await api.get('/admin/security-alerts');
+    if (alerts.hasAlert || alerts.has_alert) {
+      document.getElementById('security-alert').classList.remove('hidden');
+      document.getElementById('alert-text').textContent = alerts.message;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #3 — Failed Login Attempts
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : GET /api/audit/logs?action=LOGIN_FAIL&limit=5
+    // Receives : { logs: [...] }
+    // ════════════════════════════════════════════════════════════
+    const { logs } = await api.get('/audit/logs?action=LOGIN_FAIL&limit=5');
+    renderFailedLogins(logs);
+
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #4 — Blocked IPs
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : GET /api/admin/blocked-ips
+    // Receives : { ips: [{ ip, reason, blockedAt }] }
+    // ════════════════════════════════════════════════════════════
+    const { ips } = await api.get('/admin/blocked-ips');
+    renderBlockedIPs(ips);
+
+  } catch (err) {
+    showToast('Failed to load admin data', 'danger');
+  }
+}
+
+function renderFailedLogins(logs) {
+  const severityColor = { CRITICAL:'var(--red)', WARNING:'#f0b43c', INFO:'var(--green)' };
+  document.getElementById('failed-logins').innerHTML = logs.map(log => `
+    <div class="audit-row">
+      <div class="audit-dot" style="background:${severityColor[log.severity]||'var(--text3)'}"></div>
+      <div class="audit-info">
+        <div class="audit-action">${log.action}</div>
+        <div class="audit-meta">${log.userId||'—'} · IP: ${log.ipAddress||'—'}</div>
+      </div>
+      <div class="audit-time">${formatDate(log.createdAt || log.created_at)}</div>
+    </div>`).join('') || '<div style="text-align:center;padding:16px;color:var(--text2);font-size:12px">No attempts found</div>';
+}
+
+function renderBlockedIPs(ips) {
+  document.getElementById('blocked-count').textContent = ips.length;
+  if (!ips.length) {
+    document.getElementById('blocked-ips').innerHTML =
+      '<div style="text-align:center;padding:16px;color:var(--text2);font-size:12px">No blocked IPs</div>';
+    return;
+  }
+  document.getElementById('blocked-ips').innerHTML = `
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr>
+        <th style="text-align:left;padding:8px;font-size:11px;color:var(--text2)">IP</th>
+        <th style="text-align:left;padding:8px;font-size:11px;color:var(--text2)">Reason</th>
+        <th style="padding:8px"></th>
+      </tr></thead>
+      <tbody>${ips.map(ip => `
+        <tr style="border-top:1px solid var(--border)">
+          <td style="padding:8px;font-family:monospace;font-size:12px">${ip.ip}</td>
+          <td style="padding:8px"><span class="badge badge-danger" style="font-size:10px">${ip.reason}</span></td>
+          <td style="padding:8px">
+            <button class="btn btn-ghost btn-sm" style="font-size:10px" onclick="unblockIP('${ip.ip}')">Unblock</button>
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function unblockIP(ip) {
+  try {
+    // ════════════════════════════════════════════════════════════
+    // 🔌 API CONNECTION POINT #5 — Unblock IP
+    // ════════════════════════════════════════════════════════════
+    // Endpoint : DELETE /api/admin/blocked-ips/:ip
+    // ════════════════════════════════════════════════════════════
+    await api.del(`/admin/blocked-ips/${encodeURIComponent(ip)}`);
+    showToast('IP unblocked', 'warning');
+    loadAdminDashboard();
+  } catch { showToast('Failed to unblock IP', 'danger'); }
+}
+
+loadAdminDashboard();
+</script>
+</body>
+</html>
